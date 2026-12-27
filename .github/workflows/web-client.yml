@@ -46,7 +46,7 @@ jobs:
       - name: Stage complete web client site
         run: |
           ls -la client/bin/Web
-          python3 client/tools/web/stage-site.py client/bin/Web client web-site
+          python3 client/tools/web/stage-site.py client/bin/Web client/bin/Client web-site
           ls -la web-site
           du -sh web-site
 
