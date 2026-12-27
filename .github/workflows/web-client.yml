@@ -33,12 +33,14 @@ jobs:
 
       - name: Configure & build web-release (JSPI - Chrome/Edge)
         run: |
-          cmake --preset web-release -S client
+          cd client
+          cmake --preset web-release
           cmake --build --preset web-release
 
       - name: Configure & build web-release-asyncify (Firefox / fallback)
         run: |
-          cmake --preset web-release-asyncify -S client
+          cd client
+          cmake --preset web-release-asyncify
           cmake --build --preset web-release-asyncify
 
       - name: Stage complete web client site
