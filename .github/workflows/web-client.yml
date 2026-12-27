@@ -1,0 +1,56 @@
+name: Web Client (WASM/WebGPU)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'web-build/*'
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ninja-build python3 git curl zip unzip tar pkg-config
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Verify emsdk & tools
+        run: |
+          echo "EMSDK=$EMSDK"
+          emcc --version
+          cmake --version
+          ninja --version
+
+      - name: Configure & build web-release (JSPI - Chrome/Edge)
+        run: |
+          cmake --preset web-release -S client
+          cmake --build --preset web-release
+
+      - name: Configure & build web-release-asyncify (Firefox / fallback)
+        run: |
+          cmake --preset web-release-asyncify -S client
+          cmake --build --preset web-release-asyncify
+
+      - name: Stage complete web client site
+        run: |
+          ls -la client/bin/Web
+          python3 client/tools/web/stage-site.py client/bin/Web client web-site
+          ls -la web-site
+          du -sh web-site
+
+      - name: Upload web-client artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mu97k-web-client
+          path: web-site
+          retention-days: 14
