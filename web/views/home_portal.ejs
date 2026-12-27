@@ -1,0 +1,273 @@
+<%- include('partials/site_head', { pageTitle, page }) %>
+<%
+  // Pending owner config: replace this placeholder with the real MUAZZAM Classic Discord invite.
+  const portalDiscordUrl = 'https://discord.gg/REPLACE-WITH-MUAZZAM-INVITE';
+  const portalGuideUrl = 'https://mu-linux.com/en/docs/';
+  const portalIssuesUrl = 'https://github.com/b4db1n/Mu-Linux-0.97k/issues';
+  const gameStartHref = (typeof playEnabled !== 'undefined' && playEnabled) ? '/play' : '/download';
+  const portalNews = Array.isArray(news) ? news : [];
+  const portalRanking = Array.isArray(ranking) ? ranking : [];
+  const portalEvents = Array.isArray(events) ? events : [];
+  const slides = [
+    {
+      key: 'classic',
+      title: 'RETURN OF CLASSIC',
+      desc: 'The original 0.97k realm returns with classic items, careful balance, and no pay-to-win.'
+    },
+    {
+      key: 'rates',
+      title: '75x EXP / 30% DROP',
+      desc: 'Fast progression, measured drops, and classic chaos mixing for a fair climb to the top.'
+    },
+    {
+      key: 'webgpu',
+      title: 'DESKTOP & WEBGPU',
+      desc: 'Play on desktop or in your browser with WebGPU and touch-ready controls.'
+    }
+  ];
+  const pad2 = (value) => String(value).padStart(2, '0');
+  const formatRemaining = (seconds) => {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    return `${pad2(Math.floor(total / 3600))}:${pad2(Math.floor((total % 3600) / 60))}:${pad2(total % 60)}`;
+  };
+  const formatNewsDate = (value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(locale);
+  };
+%>
+<main id="mzp-main" class="mzp-main">
+  <div class="mzp-shell">
+    <section class="mzp-stage" aria-label="MUAZZAM Classic overview">
+      <aside class="mzp-rail mzp-rail--left" aria-label="Quick actions">
+        <div class="mzp-panel mzp-panel--rail">
+          <a class="mzp-download-btn" href="/download">
+            <span class="mzp-download-btn__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v11"></path><path d="m7.5 10 4.5 4.5 4.5-4.5"></path><path d="M4 20h16"></path>
+              </svg>
+            </span>
+            <span class="mzp-download-btn__copy">
+              <strong>DOWNLOAD</strong>
+              <span>Client 0.97.57 · Desktop &amp; WebGPU</span>
+            </span>
+          </a>
+
+          <nav class="mzp-rail-links" aria-label="Portal shortcuts">
+            <a href="/register"><span>REGISTER</span><small>Create your account</small></a>
+            <a href="<%= portalGuideUrl %>" target="_blank" rel="noopener noreferrer"><span>GUIDE</span><small>Official 0.97k docs</small></a>
+            <a href="/rankings"><span>RANKING</span><small>Top players</small></a>
+            <a href="/#fair-play"><span>NO P2W</span><small>Fair play charter</small></a>
+            <a href="<%= portalDiscordUrl %>" target="_blank" rel="noopener noreferrer"><span>DISCORD</span><small>Join the community</small></a>
+          </nav>
+
+          <div class="mzp-host-box">
+            <span class="mzp-host-box__label">SERVER HOST</span>
+            <button class="mzp-copy-host" type="button" data-copy-text="classic.muazzam.online" aria-label="Copy server host classic.muazzam.online">
+              <span class="mzp-copy-host__value">classic.muazzam.online</span>
+              <span class="mzp-copy-host__hint" data-copy-label>Copy host</span>
+            </button>
+            <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+          </div>
+        </div>
+      </aside>
+
+      <section class="mzp-hero" aria-roledescription="carousel" aria-label="Server highlights" data-mzp-slider>
+        <div class="mzp-hero__slides">
+          <% slides.forEach(function(slide, index) { %>
+          <article class="mzp-slide mzp-slide--<%= slide.key %> <%= index === 0 ? 'is-active' : '' %>" data-mzp-slide aria-hidden="<%= index === 0 ? 'false' : 'true' %>">
+            <div class="mzp-slide__art" aria-hidden="true">
+              <img src="/themes/muazzam/crest.svg" width="420" height="420" alt="">
+            </div>
+            <div class="mzp-slide__content">
+              <% if (index === 0) { %>
+                <h1 class="mzp-slide__title"><%= slide.title %></h1>
+              <% } else { %>
+                <h2 class="mzp-slide__title"><%= slide.title %></h2>
+              <% } %>
+              <p class="mzp-slide__desc"><%= slide.desc %></p>
+              <div class="mzp-slide__actions">
+                <a class="mzp-btn mzp-btn--bronze" href="<%= portalGuideUrl %>" target="_blank" rel="noopener noreferrer">LEARN MORE</a>
+                <a class="mzp-btn mzp-btn--crimson" href="/download">CLIENT 0.97.57</a>
+              </div>
+            </div>
+          </article>
+          <% }); %>
+        </div>
+        <div class="mzp-hero__nav" aria-label="Choose a slide">
+          <% slides.forEach(function(slide, index) { %>
+          <button type="button" class="<%= index === 0 ? 'is-active' : '' %>" data-mzp-slide-to="<%= index %>" aria-label="Show slide <%= index + 1 %>: <%= slide.title %>" <%= index === 0 ? 'aria-current="true"' : '' %>></button>
+          <% }); %>
+          <button type="button" class="mzp-hero__pause" data-mzp-slider-toggle aria-label="Pause slideshow" aria-pressed="false"><span aria-hidden="true"></span></button>
+        </div>
+      </section>
+
+      <aside class="mzp-rail mzp-rail--right" aria-label="Server status and events">
+        <section class="mzp-panel mzp-status">
+          <h2 class="mzp-panel-title">SERVER STATUS</h2>
+          <dl class="mzp-status-list">
+            <div><dt>Realm</dt><dd>Classic 0.97k</dd></div>
+            <div><dt>ConnectServer</dt><dd>44405</dd></div>
+            <div><dt>GameServer</dt><dd>55901</dd></div>
+            <div><dt>Editor</dt><dd>mu-editor</dd></div>
+            <div><dt>Web client</dt><dd>WebGPU HTTPS Next</dd></div>
+          </dl>
+        </section>
+
+        <section class="mzp-panel mzp-events">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title">EVENTS</h2>
+            <span class="mzp-weekend-badge">Weekend 100x EXP</span>
+          </div>
+          <% if (portalEvents.length === 0) { %>
+            <p class="mzp-empty">Event schedule unavailable.</p>
+          <% } else { %>
+            <ul class="mzp-events-list">
+              <% portalEvents.forEach(function(ev) { %>
+              <li>
+                <div class="mzp-event-copy">
+                  <strong><%= ev.name %></strong>
+                  <span>Next <%= ev.nextTime %></span>
+                </div>
+                <span class="mzp-event-countdown" data-countdown="<%= ev.nextAt %>"><%= formatRemaining(ev.remainingSeconds) %></span>
+              </li>
+              <% }); %>
+            </ul>
+          <% } %>
+        </section>
+      </aside>
+    </section>
+
+    <section class="mzp-strip" aria-label="Explore MUAZZAM Classic">
+      <a class="mzp-card mzp-card--news" href="/news">
+        <span class="mzp-card__art" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 13h32v38H16z"></path><path d="M22 22h20M22 30h20M22 38h13"></path><path d="M12 18v33h36"></path>
+          </svg>
+        </span>
+        <span class="mzp-card__body">
+          <span class="mzp-card__title">NEWS</span>
+          <span class="mzp-card__desc">Dispatches from the realm</span>
+          <span class="mzp-card__more">Read updates <span class="mzp-card__arrow" aria-hidden="true"></span></span>
+        </span>
+      </a>
+
+      <a class="mzp-card mzp-card--guides" id="guides" href="<%= portalGuideUrl %>" target="_blank" rel="noopener noreferrer">
+        <span class="mzp-card__art" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15c7-2 13 0 20 4 7-4 13-6 20-4v34c-7-2-13 0-20 4-7-4-13-6-20-4z"></path><path d="M32 19v34"></path>
+          </svg>
+        </span>
+        <span class="mzp-card__body">
+          <span class="mzp-card__title">GUIDES</span>
+          <span class="mzp-card__desc">Start your first journey</span>
+          <span class="mzp-card__more">Open docs <span class="mzp-card__arrow" aria-hidden="true"></span></span>
+        </span>
+      </a>
+
+      <a class="mzp-card mzp-card--fair" id="fair-play" href="/register">
+        <span class="mzp-card__art" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M32 10 48 16v15c0 10-6 17-16 22-10-5-16-12-16-22V16z"></path><path d="m23 31 6 6 12-13"></path>
+          </svg>
+        </span>
+        <span class="mzp-card__body">
+          <span class="mzp-card__title">FAIR PLAY</span>
+          <span class="mzp-card__desc">No pay-to-win. Ever.</span>
+          <span class="mzp-card__more">Join the realm <span class="mzp-card__arrow" aria-hidden="true"></span></span>
+        </span>
+      </a>
+
+      <a class="mzp-card mzp-card--community" id="community" href="<%= portalDiscordUrl %>" target="_blank" rel="noopener noreferrer">
+        <span class="mzp-card__art" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 17h29v20H25l-9 7v-7h-5z"></path><path d="M33 25h20v16h-5v6l-8-6h-7z"></path>
+          </svg>
+        </span>
+        <span class="mzp-card__body">
+          <span class="mzp-card__title">COMMUNITY</span>
+          <span class="mzp-card__desc">Join the Discord</span>
+          <span class="mzp-card__more">Open community <span class="mzp-card__arrow" aria-hidden="true"></span></span>
+        </span>
+      </a>
+
+      <article class="mzp-card mzp-card--support" id="support">
+        <span class="mzp-card__art" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="32" cy="32" r="19"></circle><circle cx="32" cy="32" r="7"></circle><path d="m19 19 9 9M45 19l-9 9M19 45l9-9M45 45l-9-9"></path>
+          </svg>
+        </span>
+        <span class="mzp-card__body">
+          <span class="mzp-card__title">SUPPORT</span>
+          <span class="mzp-card__desc">Discord tickets · GitHub Issues fallback</span>
+          <span class="mzp-card__support-links">
+            <a href="<%= portalDiscordUrl %>" target="_blank" rel="noopener noreferrer">Discord tickets</a>
+            <a href="<%= portalIssuesUrl %>" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
+          </span>
+        </span>
+      </article>
+    </section>
+
+    <section class="mzp-hub" aria-label="News, start game, and rankings">
+      <article class="mzp-panel mzp-news" id="news">
+        <h2 class="mzp-panel-title">LATEST NEWS</h2>
+        <% if (portalNews.length === 0) { %>
+          <p class="mzp-empty">No news published yet. Realm dispatches will appear here.</p>
+        <% } else { %>
+          <ul class="mzp-news-list">
+            <% portalNews.slice(0, 4).forEach(function(item) { %>
+            <li>
+              <time datetime="<%= item.created_at %>"><%= formatNewsDate(item.created_at) %></time>
+              <h3><a href="/news/<%= item.id %>"><%= item.title %></a></h3>
+              <% if (item.excerpt && item.excerpt.trim()) { %><p><%= item.excerpt %></p><% } %>
+            </li>
+            <% }); %>
+          </ul>
+        <% } %>
+      </article>
+
+      <section class="mzp-start" aria-label="Start game">
+        <div class="mzp-start__flank mzp-start__flank--left">
+          <strong>75x EXP</strong>
+          <span>Weekend 100x</span>
+        </div>
+        <a class="mzp-medallion" href="<%= gameStartHref %>" aria-label="GAME START">
+          <span class="mzp-medallion__ring" aria-hidden="true"></span>
+          <img src="/themes/muazzam/crest.svg" width="44" height="44" alt="">
+          <span class="mzp-medallion__label">GAME START</span>
+        </a>
+        <div class="mzp-start__flank mzp-start__flank--right">
+          <span class="mzp-clock-label">SERVER TIME</span>
+          <strong class="mzp-clock" data-mzp-clock="utc">--:--:--</strong>
+          <span class="mzp-clock-zone">UTC · AZT +4 <span data-mzp-clock="azt">--:--:--</span></span>
+        </div>
+      </section>
+
+      <article class="mzp-panel mzp-ranking" id="rankings">
+        <h2 class="mzp-panel-title">TOP PLAYERS</h2>
+        <% if (portalRanking.length === 0) { %>
+          <div class="mzp-empty mzp-empty--rank">
+            <p>No ranked characters yet.</p>
+            <p class="mzp-empty__facts">Lv. 350 reset / Lv. 400 max / 30–35% drop</p>
+          </div>
+        <% } else { %>
+          <ol class="mzp-rank-list">
+            <% portalRanking.forEach(function(row, idx) { %>
+            <li>
+              <span class="mzp-rank-num"><%= idx + 1 %></span>
+              <span class="mzp-rank-player">
+                <strong><%= row.Name %></strong>
+                <small><%= row.ClassName %></small>
+              </span>
+              <span class="mzp-rank-stats">
+                <span><%= row.ResetCount %> RS</span>
+                <span>Lv. <%= row.cLevel %></span>
+              </span>
+            </li>
+            <% }); %>
+          </ol>
+        <% } %>
+      </article>
+    </section>
+  </div>
+</main>
+<%- include('partials/site_footer') %>

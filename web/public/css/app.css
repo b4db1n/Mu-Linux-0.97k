@@ -1210,6 +1210,7 @@ textarea.invalid {
 .preview-daedalus-elf { background-color: #eaf4fc; background-image: url('/themes/daedalus/elf.jpeg'), url('/themes/daedalus/elf-sanctuary.png'); background-size: auto 100%, cover; }
 .preview-daedalus-dk { background-image: url('/themes/daedalus/dk.png'); }
 .preview-daedalus-dw { background-color: #070f25; background-image: url('/themes/daedalus/dw.png'), url('/themes/daedalus/wizard-observatory.png'); background-size: auto 100%, cover; }
+.preview-muazzam-portal { background-color: #07090d; background-image: radial-gradient(circle at 50% 35%, #1a3554, #07090d 68%), url('/themes/muazzam/crest.svg'); background-position: center, center; background-size: cover, 82px; background-repeat: no-repeat; border: 1px solid #5a4626; }
 
 /* Editor de traducciones */
 .texts-table { width: 100%; border-collapse: collapse; margin-top: 8px; }

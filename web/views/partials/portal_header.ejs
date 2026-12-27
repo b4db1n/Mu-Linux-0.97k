@@ -1,0 +1,45 @@
+<a class="mzp-skip-link" href="#mzp-main">Skip to main content</a>
+<header class="mzp-topbar" data-mzp-topbar>
+  <div class="mzp-topbar__inner">
+    <a class="mzp-brand" href="/" aria-label="MUAZZAM Classic 0.97K home">
+      <img class="mzp-brand__crest" src="/themes/muazzam/crest.svg" width="42" height="42" alt="">
+      <span class="mzp-brand__text">
+        <span class="mzp-brand__name">MUAZZAM</span>
+        <span class="mzp-brand__sub">Classic 0.97K</span>
+      </span>
+    </a>
+
+    <button class="mzp-nav-toggle" type="button" aria-controls="mzp-mobile-nav" aria-expanded="false" data-mzp-nav-toggle>
+      <span class="mzp-nav-toggle__bars" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="sr-only">Toggle navigation</span>
+    </button>
+
+    <nav class="mzp-nav" id="mzp-mobile-nav" aria-label="Primary">
+      <a href="/news">NEWS</a>
+      <a href="https://mu-linux.com/en/docs/" target="_blank" rel="noopener noreferrer">GUIDES</a>
+      <a href="/rankings">RANKINGS</a>
+      <a href="/#community">COMMUNITY</a>
+      <a href="/#support">SUPPORT</a>
+      <a href="/#fair-play">FAIR PLAY</a>
+      <span class="mzp-nav__mobile-actions">
+        <% if (session && session.user) { %>
+          <a class="mzp-topbtn" href="/account">ACCOUNT</a>
+          <a class="mzp-topbtn mzp-topbtn--ghost" href="/logout">LOGOUT</a>
+        <% } else { %>
+          <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">REGISTER</a>
+          <a class="mzp-topbtn" href="/login">LOGIN</a>
+        <% } %>
+      </span>
+    </nav>
+
+    <div class="mzp-topbar__actions">
+      <% if (session && session.user) { %>
+        <a class="mzp-topbtn" href="/account">ACCOUNT</a>
+        <a class="mzp-topbtn mzp-topbtn--ghost" href="/logout">LOGOUT</a>
+      <% } else { %>
+        <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">REGISTER</a>
+        <a class="mzp-topbtn" href="/login">LOGIN</a>
+      <% } %>
+    </div>
+  </div>
+</header>

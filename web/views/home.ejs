@@ -1,3 +1,6 @@
+<% if (siteSettings.theme === 'muazzam-portal') { %>
+  <%- include('home_portal') %>
+<% } else { %>
 <%- include('partials/site_head', { pageTitle, page }) %>
 
 <main class="flex-grow-1">
@@ -146,3 +149,4 @@
 </main>
 
 <%- include('partials/site_footer') %>
+<% } %>
