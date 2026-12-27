@@ -168,15 +168,16 @@
   };
 
   document.querySelectorAll('[data-copy-text]').forEach(function (button) {
+    var label = button.querySelector('[data-copy-label]');
+    var defaultLabel = label ? label.textContent : '';
     button.addEventListener('click', function () {
       var text = button.getAttribute('data-copy-text') || '';
-      var label = button.querySelector('[data-copy-label]');
       var status = document.querySelector('[data-copy-status]');
       copyText(text).then(function (ok) {
         if (label) label.textContent = ok ? 'Copied' : 'Copy failed';
         if (status) status.textContent = ok ? 'Server host copied: ' + text : 'Could not copy server host.';
         window.setTimeout(function () {
-          if (label) label.textContent = 'Copy host';
+          if (label) label.textContent = defaultLabel;
           if (status) status.textContent = '';
         }, 2200);
       });

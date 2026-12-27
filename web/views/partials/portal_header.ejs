@@ -15,6 +15,7 @@
     </button>
 
     <nav class="mzp-nav" id="mzp-mobile-nav" aria-label="Primary">
+      <% if (typeof playEnabled !== 'undefined' && playEnabled) { %><a href="/play">PLAY</a><% } %>
       <a href="/news">NEWS</a>
       <a href="https://mu-linux.com/en/docs/" target="_blank" rel="noopener noreferrer">GUIDES</a>
       <a href="/rankings">RANKINGS</a>
