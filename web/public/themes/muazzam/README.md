@@ -1,17 +1,21 @@
 # muazzam-portal theme assets
 
-Current theme ships with CSS gradients and an authored geometric crest (`crest.svg`), so no image request can 404.
+Flagship dark-fantasy portal theme for **MUAZZAM Online: Classic**.
+
+## Bundled Artwork (Optimized WebP)
+
+- `hero-classic.webp` — Hero slide 1 (Dark Knight, `1344×756`)
+- `hero-rates.webp` — Hero slide 2 (Rates & Progression, `1344×756`)
+- `hero-webgpu.webp` — Hero slide 3 (Desktop & WebGPU, `1344×756`)
+- `card-news.webp` — NEWS card & news thumbnail (`896×504`)
+- `card-guides.webp` — GUIDES card (`896×504`)
+- `card-fair.webp` — FAIR PLAY card (`896×504`)
+- `card-community.webp` — COMMUNITY card (`896×504`)
+- `card-support.webp` — SUPPORT card (`896×504`)
+- `crest.svg` — MUAZZAM emblem crest
 
 ## Fonts
 
 Self-hosted under `fonts/` (SIL Open Font License):
 - Cinzel — `OFL-Cinzel.txt`
 - Noto Sans — `OFL-NotoSans.txt`
-
-## Optional drop-in artwork
-
-The theme does not reference these files until they exist; add them here and wire them in `web/public/css/muazzam-portal.css` if a later visual pass wants photography:
-
-- `hero-classic.webp` — hero slide 1 background (classic realm)
-- `hero-rates.webp` — hero slide 2 background (rates)
-- `hero-webgpu.webp` — hero slide 3 background (desktop & WebGPU)
