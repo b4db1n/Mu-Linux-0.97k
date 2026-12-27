@@ -27,11 +27,11 @@
 #endif
 
 #ifndef MU_CFG_CONNECT_SERVER_IP
-#define MU_CFG_CONNECT_SERVER_IP   "mu.server-pups.space"
+#define MU_CFG_CONNECT_SERVER_IP   "classic.muazzam.online"
 #define MU_CFG_CONNECT_SERVER_PORT 44405
 #endif
 #ifndef MU_CFG_GAME_SERVER_IP
-#define MU_CFG_GAME_SERVER_IP      "mu.server-pups.space"
+#define MU_CFG_GAME_SERVER_IP      "classic.muazzam.online"
 #define MU_CFG_GAME_SERVER_PORT    55901
 #endif
 #ifndef MU_CFG_CUSTOMER_NAME
@@ -44,7 +44,7 @@
 #define MU_CFG_CLIENT_VERSION      "0.97.40"
 #endif
 #ifndef MU_CFG_SERVER_PUBLIC_KEY
-#define MU_CFG_SERVER_PUBLIC_KEY   "833f46a15d5868668ad59a817b4a470fb212e0defdfc5431c32a75e60fc1a528"
+#define MU_CFG_SERVER_PUBLIC_KEY   "2f32881839257bcd92ade480be85ce176e6f4c992f3cf89206a79f870f9cc6dd"
 #endif
 
 namespace ServerConfig {
