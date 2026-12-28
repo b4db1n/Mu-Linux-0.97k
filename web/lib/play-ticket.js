@@ -1,6 +1,6 @@
 'use strict';
 
-// Pase de un solo uso para entrar al juego desde la web (/jugar) sin escribir
+// Pase de un solo uso para entrar al juego desde la web (/play/game/) sin escribir
 // la contraseña.
 //
 // Con sesión iniciada en el sitio, la página del juego pide un pase (POST

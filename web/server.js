@@ -114,11 +114,15 @@ const pool = mysql.createPool({
 
 const sessionStore = new MySQLStore({}, pool);
 
-// Versión web del cliente (lib/play-files.js).  Antes de helmet, que pondría su
-// CSP (sin wasm ni hilos), y del tope por IP: al jugar se bajan miles de
-// archivos.
-const playFiles = require('./lib/play-files').router(process.env.MU_WEB_CLIENT_DIR);
-if (playFiles) app.use('/jugar', playFiles);
+// Versión web del cliente (lib/play-files.js).  Vive en /play/game/ para no
+// chocar con /play (puerta de entrada), /play/ws ni /play/ticket.  Antes de
+// helmet, que pondría su CSP (sin wasm ni hilos), y del tope por IP: al jugar
+// se bajan miles de archivos.
+const playFilesModule = require('./lib/play-files');
+const playFiles = playFilesModule.router(process.env.MU_WEB_CLIENT_DIR);
+// Los enlaces viejos /jugar... redirigen con 301 al nuevo /play/game/.
+app.use('/jugar', playFilesModule.legacyRedirect('/jugar', '/play/game/'));
+if (playFiles) app.use('/play/game', playFiles);
 
 // CSP: los scripts inline y los onclick de las vistas obligan a 'unsafe-inline'.
 // Las noticias pueden traer imágenes de cualquier origen y videos de YouTube/Vimeo
@@ -1376,7 +1380,7 @@ app.post('/login', authLimiter, async (req, res) => {
   }
 
   req.session.user = { id: account };
-  return res.redirect(res.locals.next ? '/jugar/' : '/account');
+  return res.redirect(res.locals.next ? '/play/game/' : '/account');
 });
 
 app.post('/login/code', authLimiter, async (req, res) => {
@@ -1393,7 +1397,7 @@ app.post('/login/code', authLimiter, async (req, res) => {
   }
   delete req.session.pendingLogin;
   req.session.user = { id: pending.id };
-  return res.redirect(pending.next ? '/jugar/' : '/account');
+  return res.redirect(pending.next ? '/play/game/' : '/account');
 });
 
 // Recuperar la contraseña con la secundaria (o el código de la app).
@@ -1435,7 +1439,7 @@ app.post('/recover', authLimiter, async (req, res) => {
 // si tiene cuenta (ingresar o registrarse) y después vuelve acá.
 app.get('/play', (req, res) => {
   if (!playFiles) return res.redirect('/');
-  if (req.session.user) return res.redirect('/jugar/');
+  if (req.session.user) return res.redirect('/play/game/');
   return res.render('play', { page: 'play', pageTitle: `${res.locals.appName} - ${res.locals.t('Jugar')}` });
 });
 
