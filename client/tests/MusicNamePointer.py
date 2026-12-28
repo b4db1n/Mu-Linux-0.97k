@@ -142,7 +142,10 @@ def harness(revision=None):
     prefix+=re.search(r"^char\s+DAT_005580ac\[\][^;]+;",definitions,re.M).group()
     text=read_source("src/platform/Text.h",revision)
     prefix+="\nnamespace Platform {"+text[text.index("constexpr std::size_t TruncateText"):text.index("inline int TextConcatSecure")]+"}\n"
-    prefix+=function(read_source("src/audio/SoundManager.cpp",revision),"CSound::SetMusicStoppedByUser")
+    sound_source = read_source("src/audio/SoundManager.cpp", revision)
+    prefix += function(sound_source, "CSound::SetMusicStoppedByUser")
+    if "CSound::SetMusicEnabled(" in sound_source:
+        prefix += function(sound_source, "CSound::SetMusicEnabled")
     source=read_source("src/audio/Music.cpp",revision)
     for name in ("CSound::StopTrack","CSound::PlayTrack","Music_PlayTrack","Music_StopTrack"):
         prefix+=function(source,name)
