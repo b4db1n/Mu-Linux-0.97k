@@ -159,10 +159,10 @@ GuildWarWinPointsGain_Normal=1
 ; Experience Settings
 ;==================================================
 ; Experience rate gained in the server when killing monsters
-AddExperienceRate_AL0=100
-AddExperienceRate_AL1=100
-AddExperienceRate_AL2=100
-AddExperienceRate_AL3=100
+AddExperienceRate_AL0=75
+AddExperienceRate_AL1=75
+AddExperienceRate_AL2=75
+AddExperienceRate_AL3=75
 
 ; Experience rate gained in events reward (Devil Square, Blood Castle)
 AddEventExperienceRate_AL0=100
@@ -177,10 +177,10 @@ AddEventExperienceRate_AL3=100
 ItemDropTime=30
 
 ; Rate of the drop of the items
-ItemDropRate_AL0=100
-ItemDropRate_AL1=100
-ItemDropRate_AL2=100
-ItemDropRate_AL3=100
+ItemDropRate_AL0=65
+ItemDropRate_AL1=65
+ItemDropRate_AL2=65
+ItemDropRate_AL3=65
 
 ;==================================================
 ; Money Drop Settings
@@ -189,10 +189,10 @@ ItemDropRate_AL3=100
 MoneyDropTime=30
 
 ; Rate of the amount of droped zen
-MoneyAmountDropRate_AL0=50
-MoneyAmountDropRate_AL1=50
-MoneyAmountDropRate_AL2=50
-MoneyAmountDropRate_AL3=50
+MoneyAmountDropRate_AL0=5000
+MoneyAmountDropRate_AL1=5000
+MoneyAmountDropRate_AL2=5000
+MoneyAmountDropRate_AL3=5000
 
 ;==================================================
 ; Item Durability Settings
