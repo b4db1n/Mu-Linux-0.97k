@@ -327,6 +327,28 @@ extern "C" void Chat_SendChatLine(const char* text)
 // pkt_b0/b1/b2 = second 3-byte packet (Connection_Check branch).
 // pkt_c0/c1/c2 = second 3-byte packet (EquipmentItem branch).
 
+// Hotbar Q/W/E compartido con el Helper: categoría 0 = vida, 1 = maná,
+// 2 = auxiliar.  Devuelve true si mandó el 0x26 (el latch EnableUse lo frena
+// hasta que el server confirma con 0x26/0xFD).
+bool __cdecl HUD_UseQuickItem(int category)
+{
+    if (WarehouseOpened != '\0' || TradeOpened != '\0') return false;
+    const int slot = (int)Item_FindQuickSlotByCategory(category);
+    if (slot == -1 || (int)EnableUse > 0) return false;
+    EnableUse = 10;
+    // El server espera el 0x26 por el camino C3/serial; un C1 crudo por
+    // Chat_SendPacket corrompe el slot y desconecta.
+    BYTE pkt[5] = { 0xC1, 0x05, 0x26, (BYTE)(slot + 12), 0x00 };
+    gNetwork.Send(pkt, 5);
+    const int itemType = ItemBehaviorType(*(short*)(OffsetInventoryItems + slot * 0x44));
+    if (itemType == 448) {
+        PlayBuffer(33, 0, 0);   // potion mana sound
+    } else if (itemType >= 449 && itemType <= 457) {
+        PlayBuffer(32, 0, 0);   // potion HP / scroll sound
+    }
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // Chat_InputTick — Chat_InputTick
 // ---------------------------------------------------------------------------
@@ -894,28 +916,7 @@ void __cdecl Chat_InputTick(void)
             if ((char)((unsigned short)sv >> 8) == (char)(-0x80)) {
                 if (s_qweEdge[i] == 0) {
                     s_qweEdge[i] = 1;
-                    int slot = (int)Item_FindQuickSlotByCategory(qwe[i].slotIdx);
-                    if (slot != -1 &&
-                        WarehouseOpened == '\0' &&
-                        TradeOpened == '\0')   // !TradeOpened
-                    {
-                        if ((int)EnableUse <= 0) {
-                            EnableUse = 10;
-                            // The deployed server expects item use through the
-                            // C3/serial path.  Chat_SendPacket only XORs the raw
-                            // C1 payload, corrupting the slot on the wire and
-                            // causing an immediate disconnect.
-                            BYTE pkt[5] = { 0xC1, 0x05, 0x26, (BYTE)(slot + 12), 0x00 };
-                            gNetwork.Send(pkt, 5);
-                            // Sound feedback by item type
-                            int itemType = ItemBehaviorType(*(short*)(OffsetInventoryItems + slot * 0x44));   // 0.97.20
-                            if (itemType == 448) {
-                                PlayBuffer(33, 0, 0);   // potion mana sound
-                            } else if (itemType >= 449 && itemType <= 457) {
-                                PlayBuffer(32, 0, 0);   // potion HP / scroll sound
-                            }
-                        }
-                    }
+                    HUD_UseQuickItem(qwe[i].slotIdx);
                 }
             } else {
                 s_qweEdge[i] = 0;
