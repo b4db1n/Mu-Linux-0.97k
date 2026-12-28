@@ -1,6 +1,7 @@
 (function () {
   'use strict';
 
+  var BAKU_OFFSET_MS = 4 * 60 * 60 * 1000;
   var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function pad2(value) {
@@ -9,10 +10,12 @@
 
   function formatDuration(totalSeconds) {
     var total = Math.max(0, Math.floor(Number(totalSeconds) || 0));
-    var hours = Math.floor(total / 3600);
+    var days = Math.floor(total / 86400);
+    var hours = Math.floor((total % 86400) / 3600);
     var minutes = Math.floor((total % 3600) / 60);
     var seconds = total % 60;
-    return pad2(hours) + ':' + pad2(minutes) + ':' + pad2(seconds);
+    var clock = pad2(hours) + ':' + pad2(minutes) + ':' + pad2(seconds);
+    return days > 0 ? days + 'd ' + clock : clock;
   }
 
   /* Mobile navigation */
@@ -37,86 +40,55 @@
     });
   }
 
-  /* Hero slider */
-  var slider = document.querySelector('[data-mzp-slider]');
-  if (slider) {
-    var slides = Array.prototype.slice.call(slider.querySelectorAll('[data-mzp-slide]'));
-    var dots = Array.prototype.slice.call(slider.querySelectorAll('[data-mzp-slide-to]'));
-    var pauseButton = slider.querySelector('[data-mzp-slider-toggle]');
-    var current = 0;
-    var timer = null;
-    var userPaused = false;
-
-    var showSlide = function (index) {
-      if (!slides.length) return;
-      current = (index + slides.length) % slides.length;
-      slides.forEach(function (slide, i) {
-        var active = i === current;
-        slide.classList.toggle('is-active', active);
-        slide.setAttribute('aria-hidden', active ? 'false' : 'true');
-      });
-      dots.forEach(function (dot, i) {
-        var active = i === current;
-        dot.classList.toggle('is-active', active);
-        if (active) dot.setAttribute('aria-current', 'true');
-        else dot.removeAttribute('aria-current');
-      });
-    };
-
-    var stopAuto = function () {
-      if (timer) {
-        window.clearInterval(timer);
-        timer = null;
-      }
-    };
-
-    var startAuto = function () {
-      stopAuto();
-      if (!reducedMotion && !userPaused && slides.length > 1) {
-        timer = window.setInterval(function () { showSlide(current + 1); }, 7000);
-      }
-    };
-
-    dots.forEach(function (dot, index) {
-      dot.addEventListener('click', function () {
-        showSlide(index);
-        startAuto();
-      });
+  /* Live server clock: Asia/Baku (GMT+4, no DST) */
+  var updateClock = function () {
+    var now = new Date();
+    var shifted = new Date(now.getTime() + BAKU_OFFSET_MS);
+    var text = pad2(shifted.getUTCHours()) + ':' + pad2(shifted.getUTCMinutes()) + ':' + pad2(shifted.getUTCSeconds());
+    document.querySelectorAll('[data-mzp-clock="baku"]').forEach(function (el) {
+      el.textContent = text;
     });
-
-    slider.addEventListener('mouseenter', stopAuto);
-    slider.addEventListener('mouseleave', startAuto);
-    slider.addEventListener('focusin', stopAuto);
-    slider.addEventListener('focusout', startAuto);
-    slider.addEventListener('keydown', function (event) {
-      if (event.key === 'ArrowLeft') {
-        showSlide(current - 1);
-        startAuto();
-      } else if (event.key === 'ArrowRight') {
-        showSlide(current + 1);
-        startAuto();
-      }
-    });
-
-    if (pauseButton) {
-      if (reducedMotion) {
-        pauseButton.hidden = true;
-      } else {
-        pauseButton.addEventListener('click', function () {
-          userPaused = !userPaused;
-          pauseButton.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
-          pauseButton.setAttribute('aria-label', userPaused ? 'Play slideshow' : 'Pause slideshow');
-          if (userPaused) stopAuto();
-          else startAuto();
-        });
-      }
-    }
-
-    showSlide(0);
-    startAuto();
+  };
+  if (document.querySelector('[data-mzp-clock="baku"]')) {
+    updateClock();
+    window.setInterval(updateClock, 1000);
   }
 
-  /* Event countdowns from the real events array */
+  /* Weekend 100x: Saturday 00:00 to Monday 00:00 in Asia/Baku (GMT+4) */
+  var weekendEls = Array.prototype.slice.call(document.querySelectorAll('[data-mzp-weekend]'));
+  var weekendState = function (nowMs) {
+    var shifted = new Date(nowMs + BAKU_OFFSET_MS);
+    var day = shifted.getUTCDay();
+    var active = day === 6 || day === 0;
+    var daysUntilTarget = active ? (day === 6 ? 2 : 1) : (6 - day);
+    var targetMs = Date.UTC(
+      shifted.getUTCFullYear(),
+      shifted.getUTCMonth(),
+      shifted.getUTCDate() + daysUntilTarget,
+      0, 0, 0
+    ) - BAKU_OFFSET_MS;
+    return {
+      active: active,
+      remainingSeconds: Math.max(0, Math.floor((targetMs - nowMs) / 1000))
+    };
+  };
+  var updateWeekend = function () {
+    if (!weekendEls.length) return;
+    var state = weekendState(Date.now());
+    weekendEls.forEach(function (el) {
+      el.classList.toggle('is-active', state.active);
+      var timer = el.querySelector('[data-mzp-weekend-timer]');
+      if (timer) timer.textContent = formatDuration(state.remainingSeconds);
+      var label = el.querySelector('[data-mzp-weekend-state]');
+      if (label) label.textContent = state.active ? 'ACTIVE · ENDS IN' : 'STARTS IN';
+    });
+  };
+  if (weekendEls.length) {
+    updateWeekend();
+    window.setInterval(updateWeekend, 1000);
+  }
+
+  /* Scheduled event countdowns from the real events config */
   var countdowns = Array.prototype.slice.call(document.querySelectorAll('[data-countdown]'));
   var updateCountdowns = function () {
     var now = Date.now();
@@ -131,21 +103,40 @@
     window.setInterval(updateCountdowns, 1000);
   }
 
-  /* Live server clock: UTC and AZT (UTC+4) */
-  var clockText = function (date) {
-    return pad2(date.getUTCHours()) + ':' + pad2(date.getUTCMinutes()) + ':' + pad2(date.getUTCSeconds());
-  };
-  var updateClocks = function () {
-    var now = new Date();
-    var utc = clockText(now);
-    var azt = clockText(new Date(now.getTime() + 4 * 60 * 60 * 1000));
-    document.querySelectorAll('[data-mzp-clock="utc"]').forEach(function (el) { el.textContent = utc; });
-    document.querySelectorAll('[data-mzp-clock="azt"]').forEach(function (el) { el.textContent = azt; });
-  };
-  updateClocks();
-  window.setInterval(updateClocks, 1000);
+  /* Rotating DID YOU KNOW? tips */
+  var tipsRoot = document.querySelector('[data-mzp-tips]');
+  if (tipsRoot && !reducedMotion) {
+    var tipItems = Array.prototype.slice.call(tipsRoot.querySelectorAll('[data-mzp-tip]'));
+    if (tipItems.length > 1) {
+      var currentTip = 0;
+      var tipTimer = null;
+      var showTip = function (index) {
+        currentTip = (index + tipItems.length) % tipItems.length;
+        tipItems.forEach(function (item, i) {
+          var active = i === currentTip;
+          item.classList.toggle('is-active', active);
+          item.setAttribute('aria-hidden', active ? 'false' : 'true');
+        });
+      };
+      var stopTips = function () {
+        if (tipTimer) {
+          window.clearInterval(tipTimer);
+          tipTimer = null;
+        }
+      };
+      var startTips = function () {
+        stopTips();
+        tipTimer = window.setInterval(function () { showTip(currentTip + 1); }, 6500);
+      };
+      tipsRoot.addEventListener('mouseenter', stopTips);
+      tipsRoot.addEventListener('mouseleave', startTips);
+      tipsRoot.addEventListener('focusin', stopTips);
+      tipsRoot.addEventListener('focusout', startTips);
+      startTips();
+    }
+  }
 
-  /* Copy-to-clipboard host button */
+  /* Copy-to-clipboard realm host button */
   var fallbackCopy = function (text) {
     var area = document.createElement('textarea');
     area.value = text;
@@ -159,14 +150,12 @@
     document.body.removeChild(area);
     return copied;
   };
-
   var copyText = function (text) {
     if (navigator.clipboard && window.isSecureContext) {
       return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
     }
     return Promise.resolve(fallbackCopy(text));
   };
-
   document.querySelectorAll('[data-copy-text]').forEach(function (button) {
     var label = button.querySelector('[data-copy-label]');
     var defaultLabel = label ? label.textContent : '';

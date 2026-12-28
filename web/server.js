@@ -36,6 +36,7 @@ const mapFoldersLib = require('./lib/map-folders');
 const muGuard = require('./lib/mu-guard');
 const playGateway = require('./lib/play-gateway');
 const playTicket = require('./lib/play-ticket');
+const portalV4 = require('./lib/portal-v4');
 
 // Se pone en true cuando ensureSchema confirma que memb__pwd tiene 60 bytes.
 let passwordColumnWide = false;
@@ -1244,8 +1245,21 @@ app.get('/', async (req, res) => {
       remainingSeconds: diffSeconds
     };
   }).filter(Boolean);
+  const weekendEvent = portalV4.weekendState(now);
+  const serverClockBaku = portalV4.bakuClock(now);
 
-  res.render('home', { news, ranking: rankingView, playersOnline, serverTime, events, page: 'home', pageTitle: `${res.locals.appName} - ${res.locals.t('Inicio')}` });
+  res.render('home', {
+    news,
+    ranking: rankingView,
+    playersOnline,
+    serverTime,
+    events,
+    weekendEvent,
+    serverClockBaku,
+    portalTips: portalV4.PORTAL_TIPS,
+    page: 'home',
+    pageTitle: `${res.locals.appName} - ${res.locals.t('Inicio')}`
+  });
 });
 
 app.get('/register', (req, res) => {

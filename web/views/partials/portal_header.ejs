@@ -1,11 +1,16 @@
+<%
+  // Portal v4 top bar links.
+  const mzpPortalDiscord = 'https://discord.gg/ndh9aMhT9a';
+  const mzpPortalGuides = 'https://mu-linux.com/en/docs/';
+%>
 <a class="mzp-skip-link" href="#mzp-main">Skip to main content</a>
 <header class="mzp-topbar" data-mzp-topbar>
   <div class="mzp-topbar__inner">
-    <a class="mzp-brand" href="/" aria-label="MUAZZAM Classic 0.97K home">
-      <img class="mzp-brand__crest" src="/themes/muazzam/crest.svg" width="42" height="42" alt="">
+    <a class="mzp-brand" href="/" aria-label="MUAZZAM Classic 0.97.57 home">
+      <img class="mzp-brand__crest" src="/themes/muazzam/crest.svg" width="44" height="44" alt="">
       <span class="mzp-brand__text">
         <span class="mzp-brand__name">MUAZZAM</span>
-        <span class="mzp-brand__sub">Classic 0.97K</span>
+        <span class="mzp-brand__sub">Classic · 0.97.57</span>
       </span>
     </a>
 
@@ -17,17 +22,17 @@
     <nav class="mzp-nav" id="mzp-mobile-nav" aria-label="Primary">
       <% if (typeof playEnabled !== 'undefined' && playEnabled) { %><a href="/play">PLAY</a><% } %>
       <a href="/news">NEWS</a>
-      <a href="https://mu-linux.com/en/docs/" target="_blank" rel="noopener noreferrer">GUIDES</a>
+      <a href="<%= mzpPortalGuides %>" target="_blank" rel="noopener noreferrer">GUIDES</a>
       <a href="/rankings">RANKINGS</a>
-      <a href="/#community">COMMUNITY</a>
+      <a href="/download">DOWNLOAD</a>
+      <a href="<%= mzpPortalDiscord %>" target="_blank" rel="noopener noreferrer">DISCORD</a>
       <a href="/#support">SUPPORT</a>
-      <a href="/#fair-play">FAIR PLAY</a>
       <span class="mzp-nav__mobile-actions">
         <% if (session && session.user) { %>
           <a class="mzp-topbtn" href="/account">ACCOUNT</a>
           <a class="mzp-topbtn mzp-topbtn--ghost" href="/logout">LOGOUT</a>
         <% } else { %>
-          <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">REGISTER</a>
+          <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">CREATE ACCOUNT</a>
           <a class="mzp-topbtn" href="/login">LOGIN</a>
         <% } %>
       </span>
@@ -38,7 +43,7 @@
         <a class="mzp-topbtn" href="/account">ACCOUNT</a>
         <a class="mzp-topbtn mzp-topbtn--ghost" href="/logout">LOGOUT</a>
       <% } else { %>
-        <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">REGISTER</a>
+        <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">CREATE ACCOUNT</a>
         <a class="mzp-topbtn" href="/login">LOGIN</a>
       <% } %>
     </div>

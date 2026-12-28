@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <% if (siteSettings.theme === "muazzam-portal") { %><meta name="color-scheme" content="dark"><meta name="theme-color" content="#07090d"><link rel="preload" href="/themes/muazzam/fonts/cinzel-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/themes/muazzam/fonts/noto-sans-latin.woff2" as="font" type="font/woff2" crossorigin><% } %>
-  <meta name="description" content="<%= siteSettings.theme === 'muazzam-portal' ? 'MUAZZAM Online: Classic — MU Online 0.97k Vanilla+ server. No pay-to-win.' : 'Servidor MU Online 0.97k' %>">
+  <% if (siteSettings.theme === "muazzam-portal") { %><meta name="color-scheme" content="dark"><meta name="theme-color" content="#090a0d"><link rel="preload" href="/themes/muazzam/fonts/cinzel-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/themes/muazzam/fonts/noto-sans-latin.woff2" as="font" type="font/woff2" crossorigin><% if (page === 'home') { %><link rel="preload" as="image" href="/themes/muazzam/hero-classic.webp"><% } %><% } %>
+  <meta name="description" content="<%= siteSettings.theme === 'muazzam-portal' ? 'MUAZZAM Online: Classic — MU Online 0.97.57 Vanilla+ server. 75x EXP, Weekend 100x, 350 Reset, no pay-to-win.' : 'Servidor MU Online 0.97k' %>">
   <meta name="author" content="<%= appName %>">
   <title><%= pageTitle || appName %></title>
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/assets/css/custom.css?v=20261216-info2">
   <script src="/js/i18n.js"></script>
   <script src="/locales/<%= language %>.js"></script>
-  <% if (siteSettings.theme === "muazzam-portal") { %><link rel="stylesheet" href="/css/muazzam-portal.css?v=20261227-1"><% } else if (siteSettings.theme !== "classic") { %><link rel="stylesheet" href="/css/daedalus.css?v=20261013-layers-language2"><% } %>
+  <% if (siteSettings.theme === "muazzam-portal") { %><link rel="stylesheet" href="/themes/muazzam/tokens.css?v=20261228-v4"><link rel="stylesheet" href="/css/muazzam-portal.css?v=20261228-v4"><% } else if (siteSettings.theme !== "classic") { %><link rel="stylesheet" href="/css/daedalus.css?v=20261013-layers-language2"><% } %>
 </head>
 <body class="d-flex flex-column theme-<%= siteSettings.theme %>">
 <% if (siteSettings.theme === "muazzam-portal") { %>
