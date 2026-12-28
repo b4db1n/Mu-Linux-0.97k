@@ -1,6 +1,6 @@
 'use strict';
 
-// Archivos de la versión web del cliente, en /jugar.
+// Archivos de la versión web del cliente, en /play/game/ (con 301 desde /jugar).
 //
 // MU_WEB_CLIENT_DIR tiene el build (main.html, main.js, main.wasm y la variante
 // main-asyncify.* para Firefox) y, en game/, los archivos del juego con su
@@ -52,7 +52,23 @@ const cacheHeaders = (dir) => (res, file) => {
   }
 };
 
-// null si no hay build en la carpeta: /jugar no se publica.
+// 301 permanente para los enlaces viejos /jugar... conservando subruta y query.
+function legacyRedirect(legacyPath = '/jugar', targetPath = '/play/game/') {
+  const from = String(legacyPath).replace(/\/+$/, '') || '/';
+  const to = String(targetPath).endsWith('/') ? String(targetPath) : String(targetPath) + '/';
+  return function legacyPlayRedirect(req, res, next) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const raw = req.originalUrl || req.url || '/';
+    const q = raw.indexOf('?');
+    const pathname = q >= 0 ? raw.slice(0, q) : raw;
+    const query = q >= 0 ? raw.slice(q) : '';
+    if (pathname !== from && !pathname.startsWith(from + '/')) return next();
+    const rest = pathname.slice(from.length).replace(/^\/+/, '');
+    return res.redirect(301, to + rest + query);
+  };
+}
+
+// null si no hay build en la carpeta: /play/game/ no se publica.
 function router(dir) {
   if (!dir || !fs.existsSync(path.join(dir, 'main.html'))) return null;
   const r = express.Router();
@@ -61,4 +77,4 @@ function router(dir) {
   return r;
 }
 
-module.exports = { router, CSP };
+module.exports = { router, legacyRedirect, CSP };
