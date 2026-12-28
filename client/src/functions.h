@@ -443,6 +443,10 @@ void  __cdecl Player_ProcessInput(void); // IDA: Player_InputTick
 // mientras se sostiene atacar o skill (-1 = ninguno), y si alguno está sostenido.
 int   PadControls_Target(void);
 bool  PadControls_ActionHeld(void);
+// Hotbar Q/W/E compartido con el Helper (0 = vida, 1 = maná, 2 = auxiliar).
+bool  __cdecl HUD_UseQuickItem(int category);
+// Espacio: levanta el ítem cercano. true ignora el mouse sobre el HUD (Helper).
+void  __cdecl HUD_PickUpNearestItem(bool ignoreMouse = false);
 // Interfaz táctil.  CursorHidden: se manejó con el joystick o el anillo y
 // todavía no se tocó el mundo (el cursor no se dibuja).  ConfirmPickup: levantar
 // un ítem de un panel pide dos toques seguidos sobre el mismo; el primero sólo

@@ -138,6 +138,12 @@ void CUserSettings::Load(const char* iniPath)
     m_SoundLevel  = ReadRange(Opt::kSoundLevel.section, Opt::kSoundLevel.key, iniPath, Opt::kSoundLevel.min, Opt::kSoundLevel.max, -1);
     m_MusicLevel  = ReadRange(Opt::kMusicLevel.section, Opt::kMusicLevel.key, iniPath, Opt::kMusicLevel.min, Opt::kMusicLevel.max, -1);
 
+    m_HelperAutoAttack = ReadOption(Opt::kHelperAutoAttack, iniPath);
+    m_HelperAutoPotion = ReadOption(Opt::kHelperAutoPotion, iniPath);
+    m_HelperAutoPickup = ReadOption(Opt::kHelperAutoPickup, iniPath);
+    m_HelperHpPercent  = ReadOption(Opt::kHelperHpPercent, iniPath);
+    m_HelperMpPercent  = ReadOption(Opt::kHelperMpPercent, iniPath);
+
     Platform::GetFileSystem().ReadIniString("User", "Username", "", m_Username, sizeof(m_Username), iniPath);
     m_MiniMapAlpha = ReadOption(Opt::kMiniMapAlpha, iniPath);
     m_MiniMapZoom  = ReadOption(Opt::kMiniMapZoom, iniPath);
