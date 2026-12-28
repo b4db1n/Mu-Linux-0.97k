@@ -2110,6 +2110,56 @@ app.get('/rankings', async (req, res) => {
   });
 });
 
+app.get('/players/search', async (req, res) => {
+  const query = portalV4.normalizePlayerQuery(req.query.q);
+  let results = [];
+  if (query !== '') {
+    const pattern = `%${portalV4.escapeLike(query)}%`;
+    const [rows] = await pool.query(
+      `SELECT c.Name, c.cLevel, c.ResetCount, c.GrandResetCount, c.Class,
+              COALESCE(gm.G_Name, '') AS GuildName,
+              COALESCE(ms.ConnectStat, 0) AS ConnectStat,
+              ac.GameIDC
+       FROM \`Character\` c
+       LEFT JOIN GuildMember gm ON gm.Name = c.Name
+       LEFT JOIN MEMB_STAT ms ON ms.memb___id = c.AccountID
+       LEFT JOIN AccountCharacter ac ON ac.Id = c.AccountID
+       WHERE c.Name LIKE ? AND c.Class IN (${ACTIVE_CLASSES.map(() => '?').join(',')})
+       ORDER BY c.cLevel DESC, c.ResetCount DESC, c.Name ASC
+       LIMIT 50`,
+      [pattern, ...ACTIVE_CLASSES]
+    );
+    results = rows.map((row) => ({
+      Name: row.Name,
+      ClassName: getClassName(row.Class),
+      ClassIcon: getClassIcon(row.Class),
+      Level: row.cLevel,
+      Resets: row.ResetCount,
+      GrandResets: row.GrandResetCount,
+      GuildName: row.GuildName || '',
+      isOnline: isCharacterPlaying(row.ConnectStat, row.GameIDC, row.Name)
+    }));
+  }
+  return res.render('players_search', {
+    query,
+    results,
+    page: 'players',
+    pageTitle: `${res.locals.appName} - Player Search`
+  });
+});
+
+app.get('/guides', (req, res) => {
+  return res.render('guides', {
+    rates: portalV4.LIVE_RATES,
+    page: 'guides',
+    pageTitle: `${res.locals.appName} - Starter Guide & Rates`
+  });
+});
+
+app.get('/rates', (req, res) => {
+  return res.redirect(301, '/guides#rates');
+});
+
 app.get('/download', (req, res) => {
   const downloads = loadDownloadsConfig();
   res.render('download', { page: 'download', pageTitle: `${res.locals.appName} - ${res.locals.t('Descargas')}`, downloads });

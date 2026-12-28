@@ -2,7 +2,7 @@
 <%
   // Portal v4 home: all numbers below come from MySQL or real 0.97.57 config.
   const portalDiscordUrl = 'https://discord.gg/ndh9aMhT9a';
-  const portalGuideUrl = 'https://mu-linux.com/en/docs/';
+  const portalGuideUrl = '/guides';
   const portalIssuesUrl = 'https://github.com/b4db1n/Mu-Linux-0.97k/issues';
   const canPlayBrowser = (typeof playEnabled !== 'undefined' && playEnabled);
   const gameStartHref = canPlayBrowser ? '/play' : '/download';
@@ -14,12 +14,12 @@
   const onlineIsLive = onlineCount !== null && onlineCount > 0;
   const weekendData = (typeof weekendEvent !== 'undefined' && weekendEvent)
     ? weekendEvent
-    : { active: false, targetAt: '', remainingLabel: '--:--:--', stateLabel: 'STARTS IN', windowLabel: 'Sat 00:00 - Mon 00:00 GMT+4' };
+    : { active: false, targetAt: '', remainingLabel: '--:--:--', stateLabel: 'STARTS IN', windowLabel: 'Fri 00:00 - Mon 00:00 GMT+4' };
   const bakuClockInitial = (typeof serverClockBaku !== 'undefined' && serverClockBaku) ? serverClockBaku : '--:--:--';
   const fallbackTips = [
-    'Reset unlocks at Lv. 350 for 5,000,000 Zen and returns your character to Lv. 1.',
-    'Every class earns 5 stat points per level. Magic Gladiators earn 7.',
-    'Weekend 100x raises EXP from 75x to 100x every weekend in Asia/Baku (GMT+4).'
+    'Reset unlocks at Lv. 350 for 5,000,000 Zen, returns your character to Lv. 1, and is capped at 20 resets.',
+    'Press F9 to toggle the MU Helper master switch (auto-attack, auto-potion, auto-pickup are opt-in).',
+    'Weekend 100x raises EXP from 75x to 100x from Friday 00:00 to Monday 00:00 Asia/Baku (GMT+4).'
   ];
   const v4Tips = (typeof portalTips !== 'undefined' && Array.isArray(portalTips) && portalTips.length) ? portalTips : fallbackTips;
   const eventIconFor = (name) => {
@@ -71,9 +71,9 @@
               <a href="/download"><span>DOWNLOAD</span><small>Desktop client</small></a>
             <% } %>
             <a href="/register"><span>REGISTER</span><small>New account</small></a>
-            <a href="<%= portalGuideUrl %>" target="_blank" rel="noopener noreferrer"><span>STARTER GUIDE</span><small>First steps</small></a>
-            <a href="#server-status"><span>RATES &amp; RULES</span><small>Server details</small></a>
-            <a href="/rankings"><span>SEARCH PLAYER</span><small>Open rankings</small></a>
+            <a href="<%= portalGuideUrl %>"><span>STARTER GUIDE</span><small>First steps</small></a>
+            <a href="/guides#rates"><span>RATES &amp; RULES</span><small>Server details</small></a>
+            <a href="/players/search"><span>SEARCH PLAYER</span><small>Find a character</small></a>
           </nav>
 
           <div class="mzp-rail-foot">
@@ -94,7 +94,7 @@
 
       <section class="mzp-hero" aria-labelledby="mzp-hero-title">
         <div class="mzp-hero__art" aria-hidden="true">
-          <img src="/themes/muazzam/hero-classic.webp" alt="" width="1344" height="756" decoding="async" fetchpriority="high">
+          <img src="/themes/muazzam/art/hero-classic.webp" alt="" width="1344" height="756" decoding="async" fetchpriority="high">
         </div>
         <div class="mzp-hero__veil" aria-hidden="true"></div>
         <span class="mzp-corner mzp-corner--tl" aria-hidden="true"></span>
@@ -107,7 +107,7 @@
           <p class="mzp-hero__subtitle">0.97.57 Vanilla+ • 75x EXP (100x Weekend) • 350 Reset • No Pay-to-Win</p>
           <div class="mzp-hero__actions">
             <a class="mzp-btn mzp-btn--primary" href="<%= gameStartHref %>">PLAY NOW</a>
-            <a class="mzp-btn mzp-btn--ghost" href="<%= portalGuideUrl %>" target="_blank" rel="noopener noreferrer">STARTER GUIDE</a>
+            <a class="mzp-btn mzp-btn--ghost" href="<%= portalGuideUrl %>">STARTER GUIDE</a>
           </div>
         </div>
       </section>
@@ -171,7 +171,7 @@
     <section class="mzp-strip" aria-label="Explore MUAZZAM Classic">
       <a class="mzp-card mzp-card--news" href="/news">
         <span class="mzp-card__media" aria-hidden="true">
-          <img src="/themes/muazzam/card-news.webp" alt="" width="896" height="504" loading="lazy" decoding="async">
+          <img src="/themes/muazzam/art/card-news.webp" alt="" width="896" height="504" loading="lazy" decoding="async">
         </span>
         <span class="mzp-card__scrim" aria-hidden="true"></span>
         <span class="mzp-card__body">
@@ -181,9 +181,9 @@
         </span>
       </a>
 
-      <a class="mzp-card mzp-card--guide" id="guides" href="<%= portalGuideUrl %>" target="_blank" rel="noopener noreferrer">
+      <a class="mzp-card mzp-card--guide" id="guides" href="<%= portalGuideUrl %>">
         <span class="mzp-card__media" aria-hidden="true">
-          <img src="/themes/muazzam/card-guides.webp" alt="" width="896" height="504" loading="lazy" decoding="async">
+          <img src="/themes/muazzam/art/card-guides.webp" alt="" width="896" height="504" loading="lazy" decoding="async">
         </span>
         <span class="mzp-card__scrim" aria-hidden="true"></span>
         <span class="mzp-card__body">
@@ -195,7 +195,7 @@
 
       <a class="mzp-card mzp-card--downloads" href="/download">
         <span class="mzp-card__media" aria-hidden="true">
-          <img src="/themes/muazzam/hero-webgpu.webp" alt="" width="1344" height="756" loading="lazy" decoding="async">
+          <img src="/themes/muazzam/art/card-downloads.webp" alt="" width="896" height="504" loading="lazy" decoding="async">
         </span>
         <span class="mzp-card__scrim" aria-hidden="true"></span>
         <span class="mzp-card__body">
@@ -207,7 +207,7 @@
 
       <a class="mzp-card mzp-card--community" id="community" href="<%= portalDiscordUrl %>" target="_blank" rel="noopener noreferrer">
         <span class="mzp-card__media" aria-hidden="true">
-          <img src="/themes/muazzam/card-community.webp" alt="" width="896" height="504" loading="lazy" decoding="async">
+          <img src="/themes/muazzam/art/card-community.webp" alt="" width="896" height="504" loading="lazy" decoding="async">
         </span>
         <span class="mzp-card__scrim" aria-hidden="true"></span>
         <span class="mzp-card__body">
@@ -219,7 +219,7 @@
 
       <article class="mzp-card mzp-card--support" id="support">
         <span class="mzp-card__media" aria-hidden="true">
-          <img src="/themes/muazzam/card-support.webp" alt="" width="896" height="504" loading="lazy" decoding="async">
+          <img src="/themes/muazzam/art/card-support.webp" alt="" width="896" height="504" loading="lazy" decoding="async">
         </span>
         <span class="mzp-card__scrim" aria-hidden="true"></span>
         <span class="mzp-card__body">

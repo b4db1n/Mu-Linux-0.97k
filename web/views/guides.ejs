@@ -1,0 +1,92 @@
+<%- include('partials/site_head', { pageTitle, page }) %>
+<%
+  const guideDocsUrl = 'https://mu-linux.com/en/docs/';
+%>
+<main id="mzp-main" class="mzp-main">
+  <div class="mzp-shell mzp-page">
+    <header class="mzp-page-head">
+      <p class="mzp-page-kicker">NEW PLAYER HANDBOOK</p>
+      <h1 class="mzp-page-title">Starter Guide &amp; Rates</h1>
+      <p class="mzp-page-lead">Everything you need to enter MUAZZAM Classic 0.97.57 Vanilla+ — real live rules, no pay-to-win.</p>
+    </header>
+
+    <div class="mzp-guide-grid">
+      <article class="mzp-panel mzp-guide-card" id="starter-guide" aria-labelledby="mzp-starter-title">
+        <span class="mzp-corner mzp-corner--tl" aria-hidden="true"></span>
+        <span class="mzp-corner mzp-corner--tr" aria-hidden="true"></span>
+        <span class="mzp-corner mzp-corner--bl" aria-hidden="true"></span>
+        <span class="mzp-corner mzp-corner--br" aria-hidden="true"></span>
+        <div class="mzp-panel-head">
+          <h2 class="mzp-panel-title" id="mzp-starter-title">STARTER GUIDE</h2>
+          <span class="mzp-badge">0.97.57</span>
+        </div>
+        <ol class="mzp-guide-steps">
+          <li>
+            <strong>Create your account</strong>
+            <span>Use <a href="/register">CREATE ACCOUNT</a>, or <a href="/login">LOGIN</a> if you already have one.</span>
+          </li>
+          <li>
+            <strong>Choose how to play</strong>
+            <span>Play instantly in a modern browser via <a href="/play">PLAY IN BROWSER</a> (WebGPU), or get the desktop client on <a href="/download">DOWNLOADS</a>.</span>
+          </li>
+          <li>
+            <strong>Enter the realm</strong>
+            <span>Server host: <code>classic.muazzam.online</code>. The realm is online 24/7 with no pay-to-win shop.</span>
+          </li>
+          <li>
+            <strong>Level up faster</strong>
+            <span>Base EXP is <strong>75x</strong>, and <strong>Weekend 100x</strong> raises it to <strong>100x</strong> from Friday 00:00 to Monday 00:00 Asia/Baku (GMT+4). Press <kbd>F9</kbd> to toggle the MU Helper master switch (auto-attack, auto-potion and auto-pickup are opt-in).</span>
+          </li>
+          <li>
+            <strong>Reset at Lv. 350</strong>
+            <span>Use <code>/reset</code> at level 350 with 5,000,000 Zen. The character returns to Lv. 1, stats reset, and you gain class points: DW 300, DK 350, FE 350, MG 400 per reset. Reset limit is 20.</span>
+          </li>
+        </ol>
+        <p class="mzp-guide-note">Official documentation: <a href="<%= guideDocsUrl %>" target="_blank" rel="noopener noreferrer">mu-linux.com/en/docs/</a>. Need help? Ask in <a href="https://discord.gg/ndh9aMhT9a" target="_blank" rel="noopener noreferrer">Discord</a> or search players on <a href="/players/search">PLAYER SEARCH</a>.</p>
+      </article>
+
+      <aside class="mzp-panel mzp-guide-facts" aria-labelledby="mzp-facts-title">
+        <span class="mzp-corner mzp-corner--tl" aria-hidden="true"></span>
+        <span class="mzp-corner mzp-corner--br" aria-hidden="true"></span>
+        <div class="mzp-panel-head">
+          <h2 class="mzp-panel-title" id="mzp-facts-title">QUICK FACTS</h2>
+        </div>
+        <dl class="mzp-fact-list">
+          <div><dt>Base EXP</dt><dd><%= rates.baseExp %>x</dd></div>
+          <div><dt>Weekend bonus</dt><dd><%= rates.weekendExp %>x</dd></div>
+          <div><dt>Max character level</dt><dd><%= rates.maxLevel %></dd></div>
+          <div><dt>Reset level</dt><dd><%= rates.resetLevel %></dd></div>
+          <div><dt>Reset cost</dt><dd>5,000,000 Zen</dd></div>
+          <div><dt>Reset cap</dt><dd>Limit <%= rates.resetLimit %></dd></div>
+          <div><dt>Zen rate</dt><dd><%= rates.zenMultiplier %>x Zen</dd></div>
+          <div><dt>Item drop</dt><dd>ItemDropRate=<%= rates.itemDropRate %></dd></div>
+        </dl>
+      </aside>
+    </div>
+
+    <section class="mzp-panel mzp-rates-panel" id="rates" aria-labelledby="mzp-rates-title">
+      <span class="mzp-corner mzp-corner--tl" aria-hidden="true"></span>
+      <span class="mzp-corner mzp-corner--tr" aria-hidden="true"></span>
+      <span class="mzp-corner mzp-corner--bl" aria-hidden="true"></span>
+      <span class="mzp-corner mzp-corner--br" aria-hidden="true"></span>
+      <div class="mzp-panel-head">
+        <h2 class="mzp-panel-title" id="mzp-rates-title">RATES &amp; RULES</h2>
+        <span class="mzp-badge">LIVE CONFIG</span>
+      </div>
+      <p class="mzp-page-lead">Live values from <code>Common.dat</code> and <code>Command.dat</code> (2026-12-28): <strong>75x</strong> base / <strong>100x weekend</strong>, <strong>ItemDropRate=65</strong>, <strong>50x Zen</strong>, <strong>350 reset</strong> for <strong>5M Zen</strong> (5,000,000 Zen), <strong>DW 300, DK 350, FE 350, MG 400</strong>, and <strong>Limit 20</strong>.</p>
+      <dl class="mzp-rate-grid">
+        <div><dt>Base EXP</dt><dd><strong>75x</strong><small><code>AddExperienceRate_AL0..3=75</code></small></dd></div>
+        <div><dt>Weekend 100x</dt><dd><strong>100x weekend</strong><small>Friday 00:00 to Monday 00:00 Asia/Baku (GMT+4) · <code>AddExperienceRate_AL0..3=100</code></small></dd></div>
+        <div><dt>Item Drop Rate</dt><dd><strong>ItemDropRate=65</strong><small><code>ItemDropRate_AL0..3=65</code> — <code>rand % ItmRate &lt; ItemDropRate</code>; about 32.5% on common <code>ItmRate=200</code> monsters, varies by monster</small></dd></div>
+        <div><dt>Zen amount</dt><dd><strong>50x Zen</strong><small><code>MoneyAmountDropRate_AL0..3=5000</code> (50× base Zen amount)</small></dd></div>
+        <div><dt>Max Level</dt><dd><strong>400</strong><small><code>MaxCharacterLevel=400</code></small></dd></div>
+        <div><dt>Reset Requirements</dt><dd><strong>350 reset · 5M Zen</strong><small>Level 350 · 5,000,000 Zen · <code>CommandResetLevel_AL0..3=350</code> · <code>CommandResetMoney_AL0..3=5000000</code></small></dd></div>
+        <div><dt>Reset Points</dt><dd><strong>DW 300, DK 350, FE 350, MG 400</strong><small>Per reset · <code>CommandResetPoint_AL0..3=100</code> with class rates 300 / 350 / 350 / 400 · stats reset enabled (<code>CommandResetStat_AL0..3=1</code>)</small></dd></div>
+        <div><dt>Reset Cap</dt><dd><strong>Limit 20</strong><small><code>CommandResetLimit_AL0..3=20</code></small></dd></div>
+        <div><dt>Stat points per level</dt><dd><strong>5</strong><small>Magic Gladiator earns 7 · <code>DWLevelUpPoint=5 · DKLevelUpPoint=5 · FELevelUpPoint=5 · MGLevelUpPoint=7</code></small></dd></div>
+        <div><dt>Fair play</dt><dd><strong>No Pay-to-Win</strong><small>No gear shop, no stat boosts for sale; vanilla 0.97k items and wings.</small></dd></div>
+      </dl>
+    </section>
+  </div>
+</main>
+<%- include('partials/site_footer') %>

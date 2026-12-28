@@ -1,7 +1,7 @@
 <%
   // Portal v4 top bar links.
   const mzpPortalDiscord = 'https://discord.gg/ndh9aMhT9a';
-  const mzpPortalGuides = 'https://mu-linux.com/en/docs/';
+  const mzpPortalGuides = '/guides';
 %>
 <a class="mzp-skip-link" href="#mzp-main">Skip to main content</a>
 <header class="mzp-topbar" data-mzp-topbar>
@@ -22,7 +22,7 @@
     <nav class="mzp-nav" id="mzp-mobile-nav" aria-label="Primary">
       <% if (typeof playEnabled !== 'undefined' && playEnabled) { %><a href="/play">PLAY</a><% } %>
       <a href="/news">NEWS</a>
-      <a href="<%= mzpPortalGuides %>" target="_blank" rel="noopener noreferrer">GUIDES</a>
+      <a href="<%= mzpPortalGuides %>">GUIDES</a>
       <a href="/rankings">RANKINGS</a>
       <a href="/download">DOWNLOAD</a>
       <a href="<%= mzpPortalDiscord %>" target="_blank" rel="noopener noreferrer">DISCORD</a>

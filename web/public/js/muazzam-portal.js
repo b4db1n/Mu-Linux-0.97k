@@ -54,13 +54,13 @@
     window.setInterval(updateClock, 1000);
   }
 
-  /* Weekend 100x: Saturday 00:00 to Monday 00:00 in Asia/Baku (GMT+4) */
+  /* Weekend 100x: Friday 00:00 to Monday 00:00 in Asia/Baku (GMT+4) */
   var weekendEls = Array.prototype.slice.call(document.querySelectorAll('[data-mzp-weekend]'));
   var weekendState = function (nowMs) {
     var shifted = new Date(nowMs + BAKU_OFFSET_MS);
     var day = shifted.getUTCDay();
-    var active = day === 6 || day === 0;
-    var daysUntilTarget = active ? (day === 6 ? 2 : 1) : (6 - day);
+    var active = day === 5 || day === 6 || day === 0;
+    var daysUntilTarget = active ? (day === 5 ? 3 : day === 6 ? 2 : 1) : (5 - day + 7) % 7;
     var targetMs = Date.UTC(
       shifted.getUTCFullYear(),
       shifted.getUTCMonth(),
