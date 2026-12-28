@@ -10,6 +10,7 @@
 #include "render/Camera3D.h"
 #include "ui/MiniMap.h"
 #include "game/core/AutoWalk.h"
+#include "game/helper/Helper.h"
 #include "ui/EventTimer.h"
 #include "ui/MoveList.h"
 #include "globals.h"
@@ -430,18 +431,30 @@ static bool HUD_IsAnyRightPanelOpen(void)
 // pide directo (g_bAutoGetItem) en vez de caminar hasta él; el DLL no lo hace
 // y sólo funcionaba con el item al lado.
 extern bool g_bAutoGetItem;
-static void HUD_PickUpNearestItem(void)
+void __cdecl HUD_PickUpNearestItem(bool ignoreMouse)
 {
     if (!Hero || (int)pPickedItemKey > 0) return;                 // item en el cursor
-    if ((int)MouseX >= GetScreenWidth() || (int)MouseY >= 429) return;
+    if (SendGetItem != -1) return;                                // ya hay un pedido en vuelo
+    if (!ignoreMouse && ((int)MouseX >= GetScreenWidth() || (int)MouseY >= 429)) return;
+    const CHARACTER* hero = AsCharacter(Hero);
     const float heroX = *(const float*)(Hero + 16);
     const float heroY = *(const float*)(Hero + 20);
+    const int heroTileX = hero->PositionX;
+    const int heroTileY = hero->PositionY;
     int nearest = -1; float nearestDistance = 300.0f * 300.0f;
     for (int i = 0; i < 1000; ++i) {
         const BYTE* item = &Items[0] + (size_t)i * GROUND_ITEM_STRIDE;
         if (!item[72] || !AsObject(item + 72)->Visible) continue;                   // vivo y visible
-        const float dx = *(const float*)(item + 88) - heroX;
-        const float dy = *(const float*)(item + 92) - heroY;
+        const float itemX = *(const float*)(item + 88);
+        const float itemY = *(const float*)(item + 92);
+        // CMap::CheckItemGive solo acepta ±2 tiles: no pedir ítems de más.
+        const int dxTile = (int)(itemX / 100.0f) - heroTileX;
+        const int dyTile = (int)(itemY / 100.0f) - heroTileY;
+        if (dxTile < -2 || dxTile > 2 || dyTile < -2 || dyTile > 2) continue;
+        const WORD itemType = *(const WORD*)(item + 4);
+        if (itemType != 463 && !FindEmptySlot(itemType, reinterpret_cast<const BYTE*>(OffsetInventoryItems), 8, 8)) continue;
+        const float dx = itemX - heroX;
+        const float dy = itemY - heroY;
         const float distance = dx * dx + dy * dy;
         if (distance < nearestDistance) { nearest = i; nearestDistance = distance; }
     }
@@ -659,6 +672,8 @@ bool Pad_TargetValid(int index) {
 // Lee el mando y lo vuelca a los flags de mouse del juego.
 void Pad_Apply() {
     s_pad = Platform::GetInput().Pad();
+    // El Helper reutiliza este camino: ataque sostenido sin tocar el mando.
+    if (Helper_AttackHeld()) s_pad.attack = true;
     // Skill elegido desde el mando o la página: las ranuras son las 20 de
     // CharacterAttribute + 87 (0 = vacía), como en la lista del juego.
     const BYTE* skills = CharacterAttribute ? (const BYTE*)CharacterAttribute + 87 : nullptr;
@@ -796,6 +811,7 @@ int PadControls_Target(void) {
 // IDA: Player_InputTick
 void __cdecl Player_ProcessInput(void)
 {
+    Helper_Tick();
     Pad_Apply();
     // El procesamiento de hotkeys de UI va PRIMERO, para que los toggles funcionen
     // incluso cuando los gates de abajo saldrían temprano (p.ej. durante un cooldown).

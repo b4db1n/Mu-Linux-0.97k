@@ -50,6 +50,14 @@ constexpr IntOption kEnableMusic{ "Sound", "EnableMusic", 0, 1, 1 };
 constexpr IntOption kSoundLevel{ "Sound", "SoundLevel", 0, 9, 8 };
 constexpr IntOption kMusicLevel{ "Sound", "MusicLevel", 0, 9, 6 };
 
+// [Helper]: MU Helper ligero del cliente. Todo apagado por defecto (opt-in);
+// F9 activa/desactiva el master en caliente.
+constexpr IntOption kHelperAutoAttack{ "Helper", "AutoAttack", 0, 1, 0 };
+constexpr IntOption kHelperAutoPotion{ "Helper", "AutoPotion", 0, 1, 0 };
+constexpr IntOption kHelperAutoPickup{ "Helper", "AutoPickup", 0, 1, 0 };
+constexpr IntOption kHelperHpPercent{ "Helper", "HpPercent", 1, 100, 60 };
+constexpr IntOption kHelperMpPercent{ "Helper", "MpPercent", 1, 100, 50 };
+
 // [Input] ControlMode: 0 automático (táctil si la página web detectó pantalla
 // táctil; si no, mouse y teclado con el mando habilitado), 1 clásico (mouse y
 // teclado, el mando no se lee), 2 joystick (interfaz clásica + mando), 3
