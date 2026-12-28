@@ -103,6 +103,38 @@
     window.setInterval(updateCountdowns, 1000);
   }
 
+  /* Player search: clean loading state while the server answers */
+  var searchForm = document.querySelector('.mzp-search-form');
+  if (searchForm) {
+    var searchPage = document.querySelector('.mzp-page');
+    var searchInput = searchForm.querySelector('.mzp-input');
+    var searchButton = searchForm.querySelector('button[type="submit"]');
+    var searchLabel = searchForm.querySelector('.mzp-btn__label');
+    var searchLoading = document.querySelector('[data-mzp-search-loading]');
+    var resetSearch = function () {
+      searchForm.classList.remove('is-loading');
+      searchForm.removeAttribute('aria-busy');
+      if (searchButton) searchButton.disabled = false;
+      if (searchLabel) searchLabel.textContent = 'SEARCH';
+      if (searchLoading) searchLoading.hidden = true;
+      if (searchPage) searchPage.classList.remove('is-loading');
+    };
+    searchForm.addEventListener('submit', function (event) {
+      var query = searchInput ? searchInput.value.trim() : '';
+      if (!query) return;
+      event.preventDefault();
+      searchForm.classList.add('is-loading');
+      searchForm.setAttribute('aria-busy', 'true');
+      if (searchButton) searchButton.disabled = true;
+      if (searchLabel) searchLabel.textContent = 'SEARCHING…';
+      if (searchLoading) searchLoading.hidden = false;
+      if (searchPage) searchPage.classList.add('is-loading');
+      window.setTimeout(function () { searchForm.submit(); }, 20);
+    });
+    window.addEventListener('pageshow', resetSearch);
+    resetSearch();
+  }
+
   /* Rotating DID YOU KNOW? tips */
   var tipsRoot = document.querySelector('[data-mzp-tips]');
   if (tipsRoot && !reducedMotion) {

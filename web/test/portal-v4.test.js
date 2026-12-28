@@ -194,6 +194,39 @@ test('guides and player search routes expose real read-only data', () => {
   }
 });
 
+test('Portal v4 CSS layers, modern color functions, container queries and view transitions', () => {
+  const css = read('public', 'css', 'muazzam-portal.css');
+  assert.match(css, /@layer tokens, base, layout, components, utilities;/);
+  for (const layer of ['tokens', 'base', 'layout', 'components', 'utilities']) {
+    assert.ok(css.includes('@layer ' + layer + ' {'), 'missing layer ' + layer);
+  }
+  assert.match(css, /oklch\(/);
+  assert.match(css, /color-mix\(in oklab/);
+  assert.match(css, /backdrop-filter/);
+  assert.match(css, /@container mzp-rail/);
+  assert.match(css, /@container mzp-card/);
+  assert.match(css, /@container mzp-hero/);
+  assert.match(css, /@view-transition \{ navigation: auto; \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*view-transition/);
+  const tokens = read('public', 'themes', 'muazzam', 'tokens.css');
+  assert.match(tokens, /@import url\('\/assets\/css\/bootstrap\.min\.css'\) layer\(base\)/);
+  assert.match(tokens, /@layer tokens, base, layout, components, utilities;/);
+  const head = read('views', 'partials', 'site_head.ejs');
+  assert.match(head, /siteSettings\.theme !== "muazzam-portal"[\s\S]*bootstrap\.min\.css/);
+  assert.ok(fs.existsSync(path.join(WEB, 'public', 'themes', 'muazzam', 'divider.svg')));
+});
+
+test('player search has a clean progressive loading state', () => {
+  const view = read('views', 'players_search.ejs');
+  assert.match(view, /data-mzp-search-loading/);
+  assert.match(view, /mzp-btn__spinner/);
+  assert.match(view, /mzp-btn__label/);
+  const js = read('public', 'js', 'muazzam-portal.js');
+  assert.match(js, /is-loading/);
+  assert.match(js, /aria-busy/);
+  assert.match(js, /searchForm\.submit\(\)/);
+});
+
 test('Portal v4 EJS templates compile', () => {
   for (const file of ['home_portal.ejs', 'guides.ejs', 'players_search.ejs', path.join('partials', 'portal_header.ejs'), path.join('partials', 'portal_footer.ejs')]) {
     const source = read('views', file);

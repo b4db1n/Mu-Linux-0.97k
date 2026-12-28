@@ -1,5 +1,10 @@
 /* MUAZZAM Classic — Portal v4 theme tokens.
    Single source of truth for palette, typography, and shared surface tokens. */
+@layer tokens, base, layout, components, utilities;
+@import url('/assets/css/bootstrap.min.css') layer(base);
+@import url('/assets/css/custom.css?v=20261216-info2') layer(base);
+
+@layer tokens {
 
 @font-face {
   font-family: 'Cinzel';
@@ -82,4 +87,5 @@
   --mzp-shadow-panel: 0 18px 44px rgba(0, 0, 0, 0.55);
   --mzp-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --mzp-touch: 44px;
+}
 }

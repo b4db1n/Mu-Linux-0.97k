@@ -1,5 +1,38 @@
 /* MUAZZAM Online: Classic — muazzam-portal theme, Portal v4.
-   Tokens live in /themes/muazzam/tokens.css; this file consumes them. */
+   Tokens live in /themes/muazzam/tokens.css; this file consumes them.
+   Organized with cascade layers: tokens < base < layout < components < utilities. */
+@layer tokens, base, layout, components, utilities;
+@view-transition { navigation: auto; }
+
+@layer tokens {
+  :root {
+    /* Modern depth and surface tokens for Portal v4 (hex fallbacks live in tokens.css). */
+    --mzp-obsidian-oklch: oklch(0.145 0.008 260);
+    --mzp-card-oklch: oklch(0.19 0.011 262);
+    --mzp-gold-oklch: oklch(0.79 0.105 82);
+    --mzp-gold-deep-oklch: oklch(0.55 0.085 78);
+    --mzp-arcane-oklch: oklch(0.72 0.145 245);
+    --mzp-online-oklch: oklch(0.76 0.16 152);
+    --mzp-glass-blur: blur(16px) saturate(135%);
+    --mzp-glass-bg: color-mix(in oklab, var(--mzp-card) 78%, transparent);
+    --mzp-glass-bg-strong: color-mix(in oklab, var(--mzp-card) 91%, var(--mzp-obsidian));
+    --mzp-glass-border: color-mix(in oklab, var(--mzp-gold-end) 42%, transparent);
+    --mzp-gold-gradient: linear-gradient(135deg, oklch(0.55 0.085 78) 0%, oklch(0.83 0.115 86) 48%, color-mix(in oklab, oklch(0.55 0.085 78) 88%, black) 100%);
+    --mzp-obsidian-gradient:
+      radial-gradient(ellipse 80% 44% at 50% -8%, color-mix(in oklab, oklch(0.79 0.105 82) 17%, transparent), transparent 64%),
+      radial-gradient(ellipse 44% 34% at 8% 28%, color-mix(in oklab, oklch(0.72 0.145 245) 12%, transparent), transparent 72%),
+      radial-gradient(ellipse 46% 38% at 96% 52%, color-mix(in oklab, oklch(0.55 0.085 78) 12%, transparent), transparent 72%),
+      linear-gradient(180deg, oklch(0.145 0.008 260) 0%, oklch(0.17 0.014 265) 48%, oklch(0.13 0.006 260) 100%);
+    --mzp-shadow-panel: 0 18px 44px oklch(0.08 0.01 260 / 0.62);
+    --mzp-glow-arcane: 0 0 24px color-mix(in oklab, oklch(0.72 0.145 245) 44%, transparent);
+    --mzp-glow-online: 0 0 12px color-mix(in oklab, oklch(0.76 0.16 152) 55%, transparent);
+    --mzp-fluid-body: clamp(0.875rem, 0.82rem + 0.2vw, 1rem);
+    --mzp-fluid-title: clamp(2.5rem, 1.8rem + 3.2vw, 4.4rem);
+    --mzp-fluid-section: clamp(1.35rem, 1.12rem + 0.9vw, 2rem);
+  }
+}
+
+@layer base {
 
 @keyframes mzp-aura-breathe {
   0%, 100% { opacity: 0.65; transform: scale(1); }
@@ -13,16 +46,18 @@ body.theme-muazzam-portal {
   color: var(--mzp-parchment);
   font-family: var(--mzp-font-body);
   font-size: 15px;
-  line-height: 1.58;
+  font-size: var(--mzp-fluid-body);
+  line-height: 1.6;
   background-color: var(--mzp-obsidian);
   background-image:
     radial-gradient(ellipse 80% 44% at 50% -8%, rgba(217, 180, 102, 0.13), transparent 62%),
     radial-gradient(ellipse 44% 34% at 8% 28%, rgba(63, 169, 255, 0.08), transparent 70%),
     radial-gradient(ellipse 46% 38% at 96% 52%, rgba(143, 111, 53, 0.09), transparent 70%),
     linear-gradient(180deg, #090a0d 0%, #0c0e12 48%, #090a0d 100%);
+  background-image: var(--mzp-obsidian-gradient);
   background-attachment: fixed;
   overflow-x: hidden;
-  scrollbar-color: var(--mzp-gold-start) var(--mzp-obsidian);
+  scrollbar-color: color-mix(in oklab, var(--mzp-gold-end) 72%, var(--mzp-gold-start)) var(--mzp-obsidian);
 }
 body.theme-muazzam-portal *,
 body.theme-muazzam-portal *::before,
@@ -94,32 +129,23 @@ body.theme-muazzam-portal .sr-only {
   top: 12px;
 }
 
-/* ---------- CSS/SVG ornate corners ---------- */
-.mzp-corner {
-  position: absolute;
-  z-index: 5;
-  width: 32px;
-  height: 32px;
-  pointer-events: none;
-  background: url('/themes/muazzam/frame-corner.svg') center / contain no-repeat;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
-  opacity: 0.92;
-}
-.mzp-corner--tl { top: 5px; left: 5px; }
-.mzp-corner--tr { top: 5px; right: 5px; transform: rotate(90deg); }
-.mzp-corner--bl { bottom: 5px; left: 5px; transform: rotate(270deg); }
-.mzp-corner--br { bottom: 5px; right: 5px; transform: rotate(180deg); }
 
+}
+
+@layer layout {
 /* ---------- Top bar ---------- */
 .mzp-topbar {
   position: sticky;
   top: 0;
   z-index: 60;
   background: linear-gradient(180deg, rgba(9, 10, 13, 0.97), rgba(17, 19, 24, 0.94));
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--mzp-gold-start);
-  box-shadow: 0 1px 0 rgba(217, 180, 102, 0.16), 0 14px 38px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(180deg,
+    color-mix(in oklab, var(--mzp-obsidian) 92%, transparent),
+    color-mix(in oklab, var(--mzp-card) 88%, transparent));
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  backdrop-filter: blur(14px) saturate(130%);
+  border-bottom: 1px solid color-mix(in oklab, var(--mzp-gold-end) 55%, var(--mzp-gold-start));
+  box-shadow: 0 1px 0 oklch(0.79 0.105 82 / 0.18), 0 14px 38px oklch(0.08 0.01 260 / 0.55);
 }
 .mzp-topbar::after {
   content: '';
@@ -308,9 +334,76 @@ body.theme-muazzam-portal .sr-only {
   gap: 16px;
   align-items: stretch;
 }
-.mzp-rail--left { grid-area: left; min-width: 0; }
+.mzp-rail--left { grid-area: left; min-width: 0; container-type: inline-size; container-name: mzp-rail; }
 .mzp-hero { grid-area: hero; min-width: 0; }
-.mzp-rail--right { grid-area: right; min-width: 0; }
+.mzp-rail--right { grid-area: right; min-width: 0; container-type: inline-size; container-name: mzp-rail; }
+
+/* ---------- Footer ---------- */
+.mzp-footer {
+  margin-top: 34px;
+  padding: 26px 24px 34px;
+  border-top: 1px solid rgba(143, 111, 53, 0.5);
+  background: linear-gradient(180deg, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.94));
+  text-align: center;
+}
+.mzp-footer__rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.mzp-footer__rule::before,
+.mzp-footer__rule::after {
+  content: '';
+  width: min(160px, 24vw);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(217, 180, 102, 0.62));
+}
+.mzp-footer__rule::after {
+  background: linear-gradient(90deg, rgba(217, 180, 102, 0.62), transparent);
+}
+.mzp-footer__rule span {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--mzp-gold-end);
+  background: rgba(63, 169, 255, 0.55);
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px rgba(63, 169, 255, 0.35);
+}
+.mzp-footer__line {
+  margin: 0 0 5px;
+  color: var(--mzp-parchment);
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+.mzp-footer__meta {
+  margin: 0;
+  color: var(--mzp-muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+
+}
+
+@layer components {
+/* ---------- CSS/SVG ornate corners ---------- */
+.mzp-corner {
+  position: absolute;
+  z-index: 5;
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+  background: url('/themes/muazzam/frame-corner.svg') center / contain no-repeat;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+  opacity: 0.92;
+}
+.mzp-corner--tl { top: 5px; left: 5px; }
+.mzp-corner--tr { top: 5px; right: 5px; transform: rotate(90deg); }
+.mzp-corner--bl { bottom: 5px; left: 5px; transform: rotate(270deg); }
+.mzp-corner--br { bottom: 5px; right: 5px; transform: rotate(180deg); }
 
 /* ---------- Shared gradient-border panel ---------- */
 .mzp-panel {
@@ -321,9 +414,16 @@ body.theme-muazzam-portal .sr-only {
   background:
     linear-gradient(180deg, rgba(17, 19, 24, 0.98) 0%, rgba(9, 10, 13, 0.99) 100%) padding-box,
     var(--mzp-border-gradient) border-box;
+  background:
+    linear-gradient(180deg,
+      color-mix(in oklab, var(--mzp-card) 82%, transparent) 0%,
+      color-mix(in oklab, var(--mzp-obsidian) 92%, transparent) 100%) padding-box,
+    var(--mzp-gold-gradient) border-box;
+  -webkit-backdrop-filter: var(--mzp-glass-blur);
+  backdrop-filter: var(--mzp-glass-blur);
   box-shadow:
-    inset 0 1px 0 rgba(232, 222, 200, 0.07),
-    inset 0 0 0 1px rgba(9, 10, 13, 0.6),
+    inset 0 1px 0 color-mix(in oklab, var(--mzp-parchment) 8%, transparent),
+    inset 0 0 0 1px color-mix(in oklab, var(--mzp-obsidian) 60%, transparent),
     var(--mzp-shadow-panel);
 }
 .mzp-panel-head {
@@ -343,7 +443,7 @@ body.theme-muazzam-portal .sr-only {
   color: var(--mzp-gold-end);
   font-family: var(--mzp-font-display);
   font-weight: 700;
-  font-size: 0.8rem;
+  font-size: clamp(0.74rem, 0.68rem + 0.18vw, 0.86rem);
   letter-spacing: 0.14em;
   line-height: 1.2;
   text-transform: uppercase;
@@ -612,14 +712,23 @@ body.theme-muazzam-portal .sr-only {
   padding: clamp(24px, 3.4vw, 46px);
   overflow: hidden;
   isolation: isolate;
+  container-type: inline-size;
+  container-name: mzp-hero;
   border: 1px solid transparent;
   border-radius: 4px;
   background:
     linear-gradient(180deg, rgba(17, 19, 24, 0.9), rgba(9, 10, 13, 0.98)) padding-box,
     var(--mzp-border-gradient) border-box;
+  background:
+    linear-gradient(180deg,
+      color-mix(in oklab, var(--mzp-card) 82%, transparent),
+      color-mix(in oklab, var(--mzp-obsidian) 96%, transparent)) padding-box,
+    var(--mzp-gold-gradient) border-box;
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  backdrop-filter: blur(12px) saturate(125%);
   box-shadow:
-    inset 0 0 0 1px rgba(9, 10, 13, 0.65),
-    0 24px 54px rgba(0, 0, 0, 0.6);
+    inset 0 0 0 1px color-mix(in oklab, var(--mzp-obsidian) 65%, transparent),
+    0 24px 54px oklch(0.08 0.01 260 / 0.62);
 }
 .mzp-hero__art {
   position: absolute;
@@ -666,7 +775,7 @@ body.theme-muazzam-portal .sr-only {
   color: var(--mzp-gold-end);
   font-family: var(--mzp-font-display);
   font-weight: 700;
-  font-size: clamp(2.35rem, 4.4vw, 4.05rem);
+  font-size: clamp(2.35rem, 1.6rem + 3.4vw, 4.35rem);
   letter-spacing: 0.015em;
   line-height: 0.98;
   text-wrap: balance;
@@ -676,7 +785,7 @@ body.theme-muazzam-portal .sr-only {
   max-width: 48ch;
   margin: 0 0 22px;
   color: var(--mzp-parchment);
-  font-size: 0.95rem;
+  font-size: clamp(0.86rem, 0.78rem + 0.25vw, 1rem);
   line-height: 1.65;
   text-shadow: 0 1px 2px #000, 0 2px 10px rgba(0, 0, 0, 0.96);
 }
@@ -925,14 +1034,23 @@ body.theme-muazzam-portal .sr-only {
   padding: 16px 14px 14px;
   overflow: hidden;
   isolation: isolate;
+  container-type: inline-size;
+  container-name: mzp-card;
   border: 1px solid transparent;
   border-radius: 4px;
   background:
     linear-gradient(180deg, #111318, #090a0d) padding-box,
     var(--mzp-border-gradient) border-box;
+  background:
+    linear-gradient(180deg,
+      color-mix(in oklab, var(--mzp-card) 86%, transparent),
+      color-mix(in oklab, var(--mzp-obsidian) 96%, transparent)) padding-box,
+    var(--mzp-gold-gradient) border-box;
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
   box-shadow:
-    inset 0 0 0 1px rgba(9, 10, 13, 0.6),
-    0 14px 30px rgba(0, 0, 0, 0.5);
+    inset 0 0 0 1px color-mix(in oklab, var(--mzp-obsidian) 60%, transparent),
+    0 14px 30px oklch(0.08 0.01 260 / 0.55);
   color: var(--mzp-parchment) !important;
   text-decoration: none;
   transition: transform 0.22s var(--mzp-ease-out), box-shadow 0.22s ease;
@@ -1485,53 +1603,6 @@ a.mzp-card:hover .mzp-card__arrow {
   visibility: visible;
 }
 
-/* ---------- Footer ---------- */
-.mzp-footer {
-  margin-top: 34px;
-  padding: 26px 24px 34px;
-  border-top: 1px solid rgba(143, 111, 53, 0.5);
-  background: linear-gradient(180deg, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.94));
-  text-align: center;
-}
-.mzp-footer__rule {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 12px;
-}
-.mzp-footer__rule::before,
-.mzp-footer__rule::after {
-  content: '';
-  width: min(160px, 24vw);
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(217, 180, 102, 0.62));
-}
-.mzp-footer__rule::after {
-  background: linear-gradient(90deg, rgba(217, 180, 102, 0.62), transparent);
-}
-.mzp-footer__rule span {
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--mzp-gold-end);
-  background: rgba(63, 169, 255, 0.55);
-  transform: rotate(45deg);
-  box-shadow: 0 0 12px rgba(63, 169, 255, 0.35);
-}
-.mzp-footer__line {
-  margin: 0 0 5px;
-  color: var(--mzp-parchment);
-  font-size: 0.76rem;
-  line-height: 1.6;
-}
-.mzp-footer__meta {
-  margin: 0;
-  color: var(--mzp-muted);
-  font-size: 0.7rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-}
-
 /* ---------- Portal v4 pages: guides + player search ---------- */
 .mzp-sr-only {
   position: absolute;
@@ -1568,7 +1639,7 @@ a.mzp-card:hover .mzp-card__arrow {
   margin: 0 0 8px;
   color: var(--mzp-gold-end);
   font-family: var(--mzp-font-display);
-  font-size: clamp(1.9rem, 4vw, 2.75rem);
+  font-size: clamp(1.9rem, 1.25rem + 2.2vw, 2.95rem);
   letter-spacing: 0.08em;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
 }
@@ -1850,6 +1921,10 @@ a.mzp-card:hover .mzp-card__arrow {
   .mzp-rate-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+
+}
+
+@layer utilities {
 /* ---------- Touch + interaction defaults ---------- */
 body.theme-muazzam-portal :is(a, button) {
   touch-action: manipulation;
@@ -2166,4 +2241,124 @@ body.theme-muazzam-portal [id] {
     animation: none !important;
   }
   .mzp-play::before { opacity: 0.8; }
+}
+
+
+/* ---------- Modern Portal v4 utilities: container queries, focus, loading, view transitions ---------- */
+@container mzp-rail (max-width: 250px) {
+  .mzp-rail-primary__label { font-size: clamp(0.8rem, 0.74rem + 0.25vw, 0.95rem); letter-spacing: 0.06em; }
+  .mzp-rail-links a { padding-inline: 9px; gap: 6px; }
+  .mzp-rail-links small { font-size: 0.56rem; }
+  .mzp-status-list div { padding-block: 4px; }
+  .mzp-weekend__timer { font-size: clamp(1.1rem, 1rem + 0.4vw, 1.4rem); }
+}
+@container mzp-card (max-width: 210px) {
+  .mzp-card__title { font-size: clamp(0.78rem, 0.72rem + 0.3vw, 0.9rem); letter-spacing: 0.07em; }
+  .mzp-card__desc { font-size: 0.7rem; }
+  .mzp-card__more { font-size: 0.55rem; }
+  .mzp-card__support-links a { font-size: 0.54rem; padding-inline: 7px; }
+}
+@container mzp-card (min-width: 260px) {
+  .mzp-card__body { gap: 5px; }
+  .mzp-card__title { font-size: clamp(0.95rem, 0.88rem + 0.25vw, 1.05rem); }
+}
+@container mzp-hero (max-width: 460px) {
+  .mzp-hero__title { font-size: clamp(2rem, 10cqi + 0.4rem, 2.95rem); }
+  .mzp-hero__subtitle { font-size: 0.86rem; }
+  .mzp-hero__actions { gap: 8px; }
+}
+/* Crisp SVG ornament under page headings */
+.mzp-page-head::after {
+  content: '';
+  display: block;
+  width: min(280px, 70%);
+  height: 16px;
+  margin: 14px auto 0;
+  background: url('/themes/muazzam/divider.svg') center / contain no-repeat;
+  opacity: 0.9;
+  pointer-events: none;
+}
+/* Player search loading state */
+.mzp-loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: var(--mzp-touch);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--mzp-glass-border);
+  border-radius: 3px;
+  background: var(--mzp-glass-bg);
+  color: var(--mzp-parchment);
+  font-size: 0.8rem;
+}
+.mzp-loading-state[hidden] { display: none !important; }
+.mzp-loading-dot {
+  width: 10px;
+  height: 10px;
+  border: 2px solid color-mix(in oklab, var(--mzp-gold-end) 40%, transparent);
+  border-top-color: var(--mzp-arcane);
+  border-radius: 50%;
+  animation: mzp-spin 0.8s linear infinite;
+}
+.mzp-search-form .mzp-btn__spinner {
+  display: none;
+  width: 12px;
+  height: 12px;
+  margin-left: 8px;
+  border: 2px solid color-mix(in oklab, var(--mzp-obsidian) 35%, transparent);
+  border-top-color: var(--mzp-obsidian);
+  border-radius: 50%;
+  animation: mzp-spin 0.8s linear infinite;
+}
+.mzp-search-form.is-loading .mzp-btn { cursor: progress; opacity: 0.86; }
+.mzp-search-form.is-loading .mzp-btn__spinner { display: inline-block; }
+.mzp-search-form.is-loading .mzp-btn__label { opacity: 0.72; }
+.mzp-page.is-loading .mzp-results-panel,
+.mzp-page.is-loading .mzp-empty-state { opacity: 0.45; filter: saturate(0.65); pointer-events: none; transition: opacity 0.18s ease, filter 0.18s ease; }
+@keyframes mzp-spin { to { transform: rotate(360deg); } }
+/* Hover + focus-visible polish */
+body.theme-muazzam-portal :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--mzp-gold-end);
+  outline-offset: 3px;
+}
+.mzp-btn:focus-visible,
+.mzp-topbtn:focus-visible,
+.mzp-rail-primary:focus-visible,
+.mzp-dial:focus-visible,
+.mzp-card:focus-visible,
+.mzp-nav-toggle:focus-visible,
+.mzp-panel-link:focus-visible {
+  outline: 2px solid var(--mzp-arcane);
+  outline-offset: 3px;
+  box-shadow: var(--mzp-glow-arcane);
+}
+.mzp-btn:disabled { cursor: progress; opacity: 0.75; }
+.mzp-input:hover { border-color: color-mix(in oklab, var(--mzp-gold-end) 70%, var(--mzp-gold-start)); }
+.mzp-input:focus-visible { outline: 2px solid var(--mzp-arcane); outline-offset: 2px; }
+.mzp-panel-link:hover,
+.mzp-panel-link:focus-visible { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+/* Touch targets: at least 44px on compact/coarse pointers */
+@media (pointer: coarse), (max-width: 767px) {
+  body.theme-muazzam-portal :is(.mzp-btn, .mzp-topbtn, .mzp-nav > a, .mzp-nav__mobile-actions a, .mzp-rail-links a, .mzp-rail-primary, .mzp-dial, .mzp-icon-btn, .mzp-copy-host, .mzp-panel-link, .mzp-card__support-links a, .mzp-search-form .mzp-btn, .mzp-input, .mzp-nav-toggle) {
+    min-height: 44px;
+  }
+}
+/* Progressive View Transitions for /, /guides and /players/search */
+.mzp-topbar { view-transition-name: site-header; }
+.mzp-footer { view-transition-name: site-footer; }
+.mzp-main { view-transition-name: page-content; }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 0.24s; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+::view-transition-old(page-content) { animation: mzp-vt-out 0.2s ease both; }
+::view-transition-new(page-content) { animation: mzp-vt-in 0.32s var(--mzp-ease-out) both; }
+@keyframes mzp-vt-out { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-6px); } }
+@keyframes mzp-vt-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
 }

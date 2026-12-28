@@ -9,8 +9,10 @@
   <meta name="author" content="<%= appName %>">
   <title><%= pageTitle || appName %></title>
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
+  <% if (siteSettings.theme !== "muazzam-portal") { %>
   <link rel="stylesheet" href="/assets/css/bootstrap.min.css">
   <link rel="stylesheet" href="/assets/css/custom.css?v=20261216-info2">
+  <% } %>
   <script src="/js/i18n.js"></script>
   <script src="/locales/<%= language %>.js"></script>
   <% if (siteSettings.theme === "muazzam-portal") { %><link rel="stylesheet" href="/themes/muazzam/tokens.css?v=20261228-v4"><link rel="stylesheet" href="/css/muazzam-portal.css?v=20261228-v4"><% } else if (siteSettings.theme !== "classic") { %><link rel="stylesheet" href="/css/daedalus.css?v=20261013-layers-language2"><% } %>
