@@ -64,7 +64,7 @@ std::uint64_t RunMusic(BYTE* firstMemory,BYTE* secondMemory) {
         case 8: action=5; break;
         case 9: play=false; initial=second; action=2; break;
         case 10: play=false; initial="different"; break;
-        case 11: play=false; enabled=0; initial=second; break;
+        case 11: play=false; enabled=0; initial=second; action=2; break;
         case 12: play=false; enabled=0; enforce=-1; initial=second; action=2; break;
         case 13: play=false; activeName=nullptr; initial="old"; break;
         case 14: play=false; break;
