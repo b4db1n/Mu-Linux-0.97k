@@ -181,6 +181,7 @@
   <a href="/">Portal</a>
   <a href="/rankings">Rankings</a>
   <a href="/download">Download</a>
+  <button type="button" id="mz-settings">Settings</button>
   <button type="button" id="mz-fullscreen">Fullscreen</button>
   <button type="button" id="mz-reload">Reload</button>
 </header>
@@ -298,6 +299,10 @@ window.muSetFullscreen = async (on) => {
 document.getElementById('fullscreen').addEventListener('click', () => window.muSetFullscreen(true));
 document.getElementById('mz-fullscreen').addEventListener('click', () => window.muSetFullscreen(true));
 document.getElementById('mz-reload').addEventListener('click', () => location.reload());
+document.getElementById('mz-settings').addEventListener('click', () => {
+  if (!Module.muStarted || typeof Module._muOpenOptions !== 'function') return;
+  Module._muOpenOptions();
+});
 // En el celular, al pasar a otra app el navegador sale de la pantalla completa
 // con la página oculta.  No lo pidió el jugador: el próximo toque al volver la
 // vuelve a pedir (hace falta un gesto).  Si sale con la página a la vista

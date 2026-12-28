@@ -61,7 +61,7 @@ constexpr IntOption kMiniMapAlpha{ "MiniMap", "Alpha", 3, 10, 10 };
 constexpr IntOption kMiniMapZoom{ "MiniMap", "ZoomLevel", 0, 6, 0 };
 
 // [Font] efectos (valen con cualquier fuente).
-constexpr IntOption kTextShadow{ "Font", "TextShadow", 0, 1, 0 };
+constexpr IntOption kTextShadow{ "Font", "TextShadow", 0, 1, 1 };
 constexpr IntOption kTextOutline{ "Font", "TextOutline", 0, 1, 0 };
 constexpr IntOption kColorEmoji{ "Font", "ColorEmoji", 0, 1, 1 };
 

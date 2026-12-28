@@ -363,7 +363,12 @@ void COptionsMenu::RenderGeneral()
     RenderControlMode((float)RowY(row++));
     RenderToggle((float)RowY(row++), GlobalText[386], m_bAutoAttack != 0);
     RenderToggle((float)RowY(row++), GlobalText[387], m_bWhisperSound != 0);
-    RenderLevelBar((float)RowY(row++), GlobalText[922], g_EnableSound != 0, gSound.GetSoundLevel());
+    const bool soundOn = gUserSettings.GetEnableSound() >= 0
+        ? gUserSettings.GetEnableSound() != 0
+        : g_EnableSound != 0;
+    RenderToggle((float)RowY(row++), gClientText.Get(ClientTextId::EnableSound), soundOn);
+    RenderToggle((float)RowY(row++), gClientText.Get(ClientTextId::EnableMusic), gSound.GetMusicEnabled() != 0);
+    RenderLevelBar((float)RowY(row++), GlobalText[922], g_EnableSound != 0 && soundOn, gSound.GetSoundLevel());
     RenderLevelBar((float)RowY(row++), GlobalText[923], gSound.GetMusicEnabled() != 0, gSound.GetMusicLevel());
     if (gSound.GetMusicEnabled()) RenderMusicControls((float)RowY(row++));
     RenderBox((float)Layout::X, (float)RowY(row), (float)Layout::Width, (float)Layout::Height);
@@ -411,7 +416,27 @@ bool COptionsMenu::UpdateGeneral()
         return true;
     }
     y = RowY(row++);
-    if (g_EnableSound) {
+    if (Inside(x, y, width, height)) {
+        if (Clicked(x, y, width, height)) {
+            ConsumeClick();
+            const bool soundOn = gUserSettings.GetEnableSound() >= 0
+                ? gUserSettings.GetEnableSound() != 0
+                : g_EnableSound != 0;
+            gUserSettings.SetEnableSound(!soundOn);
+        }
+        return true;
+    }
+    y = RowY(row++);
+    if (Inside(x, y, width, height)) {
+        if (Clicked(x, y, width, height)) {
+            ConsumeClick();
+            gUserSettings.SetEnableMusic(!(gSound.GetMusicEnabled() != 0));
+        }
+        return true;
+    }
+    y = RowY(row++);
+    const bool soundBarOn = g_EnableSound != 0 && (gUserSettings.GetEnableSound() < 0 || gUserSettings.GetEnableSound() != 0);
+    if (soundBarOn) {
         const int level = LevelBarHit(y);
         if (level > 0) {
             ConsumeClick();

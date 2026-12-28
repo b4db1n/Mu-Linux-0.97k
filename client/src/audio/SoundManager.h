@@ -34,7 +34,9 @@ public:
     void StopTrack(const char* name, int enforce);
     const char* GetCurrentTrack() const { return m_CurrentTrack; }
     DWORD GetMusicEnabled() const { return m_MusicEnabled; }
-    void SetMusicEnabled(DWORD enabled) { m_MusicEnabled = enabled; }
+    // Aplica el cambio en caliente: al apagar corta el tema actual y al
+    // volver a prender reanuda el último tema si seguía cargado.
+    void SetMusicEnabled(DWORD enabled);
 
     int GetSoundLevel() const { return m_SoundLevel; }
     int GetMusicLevel() const { return m_MusicLevel; }

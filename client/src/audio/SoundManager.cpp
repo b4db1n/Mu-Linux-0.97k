@@ -298,6 +298,19 @@ void CSound::SetMusicStoppedByUser(bool stopped)
     if (stopped) StopMusic();
 }
 
+void CSound::SetMusicEnabled(DWORD enabled)
+{
+    const bool wasEnabled = m_MusicEnabled != 0;
+    m_MusicEnabled = enabled;
+    if (!enabled) {
+        StopMusic();
+        return;
+    }
+    // Volver a prender la música: reanuda el tema que había quedado cargado.
+    if (!wasEnabled && m_CurrentTrack[0] && !IsMusicStoppedByUser() && !m_Music)
+        PlayMusic(m_CurrentTrack);
+}
+
 void CSound::Shutdown()
 {
     StopMusic();

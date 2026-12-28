@@ -197,6 +197,9 @@ public:
     int GetEnableMusic() const { return m_EnableMusic; }
     int GetSoundLevel()  const { return m_SoundLevel; }
     int GetMusicLevel()  const { return m_MusicLevel; }
+    // [Sound] EnableSound / EnableMusic: se aplican en caliente y se guardan.
+    void SetEnableSound(bool enabled);
+    void SetEnableMusic(bool enabled);
     bool GetDeleteHealthBar() const { return m_Antilag[ANTILAG_HEALTH_BAR]; }
     bool GetAntilag(eAntilag option) const { return m_Antilag[option]; }
     void SetAntilag(eAntilag option, bool enabled);

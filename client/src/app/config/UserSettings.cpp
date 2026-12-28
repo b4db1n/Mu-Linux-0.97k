@@ -10,6 +10,9 @@
 #include "render/Gfx.h"
 #include "platform/IInput.h"
 #include "platform/Web/WebPage.h"
+#include "app/config/Config.h"
+#include "audio/SoundManager.h"
+#include "globals.h"
 #include <cerrno>
 #include <climits>
 #include <cctype>
@@ -168,7 +171,10 @@ void CUserSettings::Load(const char* iniPath)
     }
 
     // Independientes de que exista la fuente propia: valen con cualquiera.
-    m_TextShadow = ReadFlag("Font", "TextShadow", iniPath) > 0;
+    // Sin [Font] (cliente web/nuevo) la sombra suave va prendida y el contorno
+    // de 8 pasos apagado: engorda y embarra las letras chicas.
+    const int textShadow = ReadFlag("Font", "TextShadow", iniPath);
+    m_TextShadow = textShadow < 0 ? true : textShadow > 0;
     m_TextOutline = ReadFlag("Font", "TextOutline", iniPath) > 0;
     m_ColorEmoji = ReadFlag("Font", "ColorEmoji", iniPath) != 0;
 
@@ -218,6 +224,29 @@ void CUserSettings::SetMusicLevel(int level)
 {
     m_MusicLevel = level;
     SaveInt("Sound", "MusicLevel", level);
+}
+
+void CUserSettings::SetEnableSound(bool enabled)
+{
+    m_EnableSound = enabled ? 1 : 0;
+    SaveInt("Sound", "EnableSound", m_EnableSound);
+    g_SoundOn = enabled ? 1 : 0;
+    if (enabled) {
+        g_EnableSound = TRUE;
+        const int level = m_SoundLevel >= 0 ? m_SoundLevel : 9;
+        gSound.SetLevels(level, gSound.GetMusicLevel());
+    } else {
+        // Baja el volumen de lo que ya está sonando antes de cerrar el paso.
+        gSound.SetLevels(0, gSound.GetMusicLevel());
+        g_EnableSound = FALSE;
+    }
+}
+
+void CUserSettings::SetEnableMusic(bool enabled)
+{
+    m_EnableMusic = enabled ? 1 : 0;
+    SaveInt("Sound", "EnableMusic", m_EnableMusic);
+    gSound.SetMusicEnabled(enabled ? 1 : 0);
 }
 
 void CUserSettings::SetAntilag(eAntilag option, bool enabled)
@@ -435,7 +464,8 @@ void CUserSettings::SetTextEffects(bool shadow, bool outline, bool colorEmoji)
 void CUserSettings::ResetFont()
 {
     m_Font = UserFontSettings{};
-    m_TextShadow = m_TextOutline = false;
+    m_TextShadow = true;
+    m_TextOutline = false;
     m_ColorEmoji = true;
     if (m_IniPath[0]) Platform::GetFileSystem().WriteIniString("Font", NULL, NULL, m_IniPath);
 }
