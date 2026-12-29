@@ -4,7 +4,6 @@
   const portalDiscordUrl = 'https://discord.gg/ndh9aMhT9a';
   const portalGuideUrl = '/guides';
   const portalMarketUrl = '/market';
-  const portalIssuesUrl = 'https://github.com/b4db1n/Mu-Linux-0.97k/issues';
   const canPlayBrowser = (typeof playEnabled !== 'undefined' && playEnabled);
   const gameStartHref = canPlayBrowser ? '/play' : '/download';
   const portalNews = Array.isArray(news) ? news : [];
@@ -183,13 +182,12 @@
   <section class="mzp-section" id="support" aria-labelledby="mzp-support-title">
     <div class="mzp-panel mzp-support-panel">
       <div>
-        <p class="mzp-kicker">Community</p>
-        <h2 class="mzp-section-title" id="mzp-support-title">Trade, ask, and stay in the loop</h2>
-        <p class="mzp-lead">Questions belong in Discord; trade posts belong in <a href="<%= portalMarketUrl %>">Market</a>. Server documentation is on <a href="<%= portalGuideUrl %>">Wiki &amp; Guides</a>.</p>
+        <p class="mzp-kicker">Support &amp; community</p>
+        <h2 class="mzp-section-title" id="mzp-support-title">Need help?</h2>
+        <p class="mzp-lead">Open a ticket with the team in Discord; trade posts belong in <a href="<%= portalMarketUrl %>">Market</a>. Server documentation is on <a href="<%= portalGuideUrl %>">Wiki &amp; Guides</a>.</p>
       </div>
       <div class="mzp-support-links">
-        <a class="mzp-btn mzp-btn--primary" href="<%= portalDiscordUrl %>" target="_blank" rel="noopener noreferrer">JOIN DISCORD</a>
-        <a class="mzp-btn mzp-btn--ghost" href="<%= portalIssuesUrl %>" target="_blank" rel="noopener noreferrer">GITHUB ISSUES</a>
+        <a class="mzp-btn mzp-btn--primary" href="<%= portalDiscordUrl %>" target="_blank" rel="noopener noreferrer">DISCORD TICKETS</a>
       </div>
     </div>
   </section>

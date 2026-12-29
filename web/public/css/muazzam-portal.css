@@ -803,6 +803,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 36px;
+    padding-right: 16px;
     color: var(--mzp-burgundy-link) !important;
     font-size: 0.68rem;
     font-weight: 700;
