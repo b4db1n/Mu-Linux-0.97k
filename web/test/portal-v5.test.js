@@ -396,3 +396,36 @@ test('EJS views render with real-shaped mock data and no private fields', async 
   }));
   assert.match(notFoundHtml, /Character Not Found/);
 });
+
+test('Portal v5 native interaction, safe-area and typography contracts hold', () => {
+  const css = read('public', 'css', 'muazzam-portal.css');
+  const head = read('views', 'partials', 'site_head.ejs');
+  const search = read('views', 'players_search.ejs');
+  const js = read('public', 'js', 'muazzam-portal.js');
+
+  assert.match(head, /viewport-fit=cover/);
+  assert.match(head, /interactive-widget=resizes-content/);
+  assert.match(css, /-webkit-tap-highlight-color: transparent/);
+  assert.match(css, /-webkit-text-size-adjust: 100%/);
+  assert.match(css, /touch-action: manipulation/);
+  assert.match(css, /user-select: none/);
+  assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
+  assert.ok(!css.includes('@media (hover: none)'), 'old hover:none fallback should be replaced by pointer-gated hover');
+  assert.match(css, /font-size: 16px/);
+  assert.match(css, /min-height: 100dvh/);
+  assert.match(css, /env\(safe-area-inset-bottom/);
+  assert.match(css, /env\(safe-area-inset-left/);
+  assert.match(css, /overscroll-behavior: contain/);
+  assert.match(css, /scroll-margin-top:/);
+  assert.match(css, /text-wrap: balance/);
+  assert.match(css, /text-wrap: pretty/);
+  assert.match(css, /:active/);
+  assert.match(css, /scroll-snap-type: x proximity/);
+
+  assert.match(search, /placeholder="Enter a character name…"/);
+  assert.match(search, /autocapitalize="none"/);
+  assert.match(search, /autocorrect="off"/);
+  assert.match(search, /enterkeyhint="search"/);
+  assert.match(js, /pointerdown/);
+  assert.match(js, /topbar\.contains\(event\.target\)/);
+});

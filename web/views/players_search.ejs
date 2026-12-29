@@ -12,7 +12,7 @@
       <section class="mzp-panel mzp-search-panel" aria-label="Search players">
         <form class="mzp-search-form" method="get" action="/players/search" role="search">
           <label class="mzp-sr-only" for="mzp-player-q">Character name</label>
-          <input class="mzp-input" id="mzp-player-q" name="q" type="search" value="<%= query %>" maxlength="20" placeholder="Enter a character name..." autocomplete="off" spellcheck="false">
+          <input class="mzp-input" id="mzp-player-q" name="q" type="search" value="<%= query %>" maxlength="20" placeholder="Enter a character name…" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="search" spellcheck="false">
           <button class="mzp-btn mzp-btn--primary" type="submit">
             <span class="mzp-btn__label">SEARCH</span>
             <span class="mzp-btn__spinner" aria-hidden="true"></span>

@@ -38,6 +38,11 @@
         navToggle.focus();
       }
     });
+    document.addEventListener('pointerdown', function (event) {
+      if (!topbar.classList.contains('is-open')) return;
+      if (event.target && topbar.contains(event.target)) return;
+      setNavOpen(false);
+    });
   }
 
   /* Live server clock: Asia/Baku (GMT+4, no DST) */
