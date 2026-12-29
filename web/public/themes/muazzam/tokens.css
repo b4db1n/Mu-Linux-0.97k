@@ -1,5 +1,7 @@
-/* MUAZZAM Classic — Portal v4 theme tokens.
-   Single source of truth for palette, typography, and shared surface tokens. */
+/* MUAZZAM Classic — Portal v5 (A+C hybrid) theme tokens.
+   Single source of truth for palette, typography, and shared surface tokens.
+   Outer frame C: obsidian/burgundy with muted gold dividers.
+   Reading core A: warm parchment with dark ink and burgundy links. */
 @layer tokens, base, layout, components, utilities;
 @import url('/assets/css/bootstrap.min.css') layer(base);
 @import url('/assets/css/custom.css?v=20261216-info2') layer(base);
@@ -50,42 +52,81 @@
 :root {
   color-scheme: dark;
 
-  /* Portal v4 palette */
-  --mzp-obsidian: #090a0d;
-  --mzp-card: #111318;
+  /* C — outer frame: obsidian/burgundy with muted gold dividers */
+  --mzp-obsidian: #110c0f;
+  --mzp-obsidian-oklch: oklch(0.145 0.012 345);
+  --mzp-burgundy: #1c1216;
+  --mzp-burgundy-oklch: oklch(0.175 0.018 350);
+  --mzp-burgundy-2: #25161b;
+  --mzp-burgundy-accent: #4a1c24;
+  --mzp-burgundy-accent-oklch: oklch(0.31 0.075 15);
+  --mzp-burgundy-deep: #2a1319;
   --mzp-gold-start: #8f6f35;
-  --mzp-gold-end: #d9b466;
-  --mzp-parchment: #e8dec8;
-  --mzp-muted: #9e9585;
-  --mzp-arcane: #3fa9ff;
+  --mzp-gold-end: #c9ab6b;
+  --mzp-gold-muted: #a88d5a;
+  --mzp-gold-oklch: oklch(0.73 0.07 82);
+  --mzp-side-text: #f0e7d7;
+  --mzp-side-muted: #b9a99c;
+  --mzp-side-muted-oklch: oklch(0.75 0.025 70);
+
+  /* A — reading core: warm sunlit parchment */
+  --mzp-parchment: #f3ede0;
+  --mzp-parchment-2: #e9e0cc;
+  --mzp-parchment-3: #dfd3bb;
+  --mzp-parchment-oklch: oklch(0.948 0.018 85);
+  --mzp-parchment-2-oklch: oklch(0.905 0.026 85);
+  --mzp-ink: #231f1a;
+  --mzp-ink-oklch: oklch(0.24 0.012 70);
+  --mzp-ink-muted: #61564a;
+  --mzp-ink-muted-oklch: oklch(0.44 0.025 70);
+  --mzp-burgundy-link: #6e1f2b;
+  --mzp-burgundy-link-oklch: oklch(0.34 0.105 15);
   --mzp-online: #48d17c;
+  --mzp-online-ink: #237a4c;
+  --mzp-offline: #8a7b70;
 
-  /* Semantic aliases used by muazzam-portal.css */
-  --mzp-bg: var(--mzp-obsidian);
-  --mzp-surface: var(--mzp-card);
-  --mzp-gold: var(--mzp-gold-end);
-  --mzp-gold-deep: var(--mzp-gold-start);
-  --mzp-gold-bright: var(--mzp-gold-end);
-  --mzp-text: var(--mzp-parchment);
-  --mzp-sapphire: var(--mzp-arcane);
-  --mzp-sapphire-soft: rgba(63, 169, 255, 0.72);
-  --mzp-border: var(--mzp-gold-start);
-  --mzp-border-bright: var(--mzp-gold-end);
+  /* Modern depth / texture tokens (hex fallbacks live above) */
+  --mzp-gold-soft: color-mix(in oklab, var(--mzp-gold-end) 42%, transparent);
+  --mzp-gold-rule: linear-gradient(90deg, transparent, color-mix(in oklab, var(--mzp-gold-end) 70%, transparent), transparent);
+  --mzp-burgundy-rule: linear-gradient(90deg, transparent, color-mix(in oklab, var(--mzp-burgundy-accent) 55%, transparent), transparent);
+  --mzp-paper-texture-fallback:
+    radial-gradient(ellipse 90% 60% at 12% 0%, rgba(255, 255, 255, 0.28), transparent 65%),
+    radial-gradient(ellipse 75% 55% at 96% 100%, rgba(110, 31, 43, 0.06), transparent 68%),
+    repeating-linear-gradient(0deg, rgba(35, 31, 26, 0.022) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, rgba(35, 31, 26, 0.016) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, #f3ede0 0%, #e9e0cc 100%);
+  --mzp-paper-texture:
+    radial-gradient(ellipse 90% 60% at 12% 0%, color-mix(in oklab, #ffffff 28%, transparent), transparent 65%),
+    radial-gradient(ellipse 75% 55% at 96% 100%, color-mix(in oklab, var(--mzp-burgundy-link) 6%, transparent), transparent 68%),
+    repeating-linear-gradient(0deg, color-mix(in oklab, var(--mzp-ink) 2.2%, transparent) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, color-mix(in oklab, var(--mzp-ink) 1.6%, transparent) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, var(--mzp-parchment) 0%, var(--mzp-parchment-2) 100%);
+  --mzp-panel-bg: color-mix(in oklab, var(--mzp-parchment) 72%, var(--mzp-parchment-2));
+  --mzp-border-gradient: linear-gradient(135deg, var(--mzp-burgundy-accent), var(--mzp-gold-muted), var(--mzp-burgundy-accent));
+  --mzp-shadow-soft: 0 12px 30px rgba(35, 31, 26, 0.12);
+  --mzp-shadow-side: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --mzp-glow-burgundy: 0 0 24px color-mix(in oklab, var(--mzp-burgundy-accent) 42%, transparent);
+  --mzp-side-glass-bg: color-mix(in oklab, var(--mzp-burgundy) 88%, transparent);
+  --mzp-side-glass-border: color-mix(in oklab, var(--mzp-gold-end) 30%, transparent);
 
-  /* Typography */
+  /* Typography and rhythm */
   --mzp-font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
   --mzp-font-body: 'Noto Sans', 'Segoe UI', Tahoma, sans-serif;
-
-  /* Surfaces and ornament */
-  --mzp-panel-bg: linear-gradient(180deg, rgba(17, 19, 24, 0.98) 0%, rgba(9, 10, 13, 0.99) 100%);
-  --mzp-surface-raised: linear-gradient(180deg, #151820 0%, #111318 100%);
-  --mzp-border-gradient: linear-gradient(135deg, var(--mzp-gold-start) 0%, var(--mzp-gold-end) 52%, var(--mzp-gold-start) 100%);
-  --mzp-rule-gold: linear-gradient(90deg, transparent, rgba(217, 180, 102, 0.65), transparent);
-  --mzp-glow-gold: rgba(217, 180, 102, 0.34);
-  --mzp-glow-arcane: rgba(63, 169, 255, 0.42);
-  --mzp-glow-online: rgba(72, 209, 124, 0.4);
-  --mzp-shadow-panel: 0 18px 44px rgba(0, 0, 0, 0.55);
+  --mzp-fluid-body: clamp(0.875rem, 0.83rem + 0.18vw, 1rem);
+  --mzp-fluid-title: clamp(2.15rem, 1.45rem + 3.2vw, 4rem);
+  --mzp-fluid-section: clamp(1.3rem, 1.08rem + 0.9vw, 1.85rem);
   --mzp-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --mzp-touch: 44px;
+
+  /* Semantic aliases used across portal pieces */
+  --mzp-bg: var(--mzp-obsidian);
+  --mzp-surface: var(--mzp-obsidian);
+  --mzp-gold: var(--mzp-gold-end);
+  --mzp-gold-deep: var(--mzp-gold-start);
+  --mzp-text: var(--mzp-side-text);
+  --mzp-muted: var(--mzp-side-muted);
+  --mzp-parchment-ink: var(--mzp-ink);
+  --mzp-parchment-muted: var(--mzp-ink-muted);
+  --mzp-rule-gold: var(--mzp-gold-rule);
 }
 }

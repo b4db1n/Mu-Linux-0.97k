@@ -1,0 +1,120 @@
+<%- include('partials/site_head', { pageTitle, page }) %>
+<div class="mzp-frame">
+  <div class="mzp-layout">
+    <%- include('partials/portal_sidebar_left') %>
+    <main id="mzp-main" class="mzp-main mzp-parchment mzp-page">
+      <% if (typeof notFound !== 'undefined' && notFound || !character) { %>
+        <header class="mzp-page-head">
+          <p class="mzp-kicker">Character Profile</p>
+          <h1 class="mzp-page-title">Character Not Found</h1>
+          <p class="mzp-lead"><%= (typeof queryName !== 'undefined' && queryName) ? 'No character named "' + queryName + '" exists on this realm.' : 'That character name is invalid or does not exist on this realm.' %></p>
+        </header>
+        <section class="mzp-panel mzp-not-found">
+          <div class="mzp-empty-state">
+            <p class="mzp-empty-state__title">Check the name and try again</p>
+            <p>Character names use 4&ndash;10 letters, numbers, or underscores.</p>
+            <div class="mzp-actions" style="justify-content: center;">
+              <a class="mzp-btn mzp-btn--primary" href="/players/search">SEARCH PLAYERS</a>
+              <a class="mzp-btn" href="/">HOME</a>
+            </div>
+          </div>
+        </section>
+      <% } else { %>
+        <article class="mzp-profile">
+          <header class="mzp-profile-head">
+            <img class="mzp-profile-icon" src="<%= character.classIcon %>" alt="" width="76" height="76">
+            <div class="mzp-profile-title-wrap">
+              <p class="mzp-kicker">Character Profile</p>
+              <h1 class="mzp-display mzp-display--sm"><%= character.name %></h1>
+              <p class="mzp-profile-sub"><%= character.className %> &middot; Level <%= character.level %></p>
+            </div>
+            <span class="mzp-status-badge <%= character.isOnline ? 'is-online' : 'is-offline' %>">
+              <span class="mzp-status-dot" aria-hidden="true"></span>
+              <%= character.isOnline ? 'Online' : 'Offline' %>
+            </span>
+          </header>
+
+          <dl class="mzp-profile-facts">
+            <div>
+              <dt>Level</dt>
+              <dd><%= character.level %></dd>
+            </div>
+            <div>
+              <dt>Resets</dt>
+              <dd><%= character.resets %> / <%= character.resetCap %>
+                <span class="mzp-reset-cap">Reset cap <%= character.resetCap %></span>
+              </dd>
+            </div>
+            <div>
+              <dt>Guild</dt>
+              <dd><%= character.guildName || 'No guild' %></dd>
+            </div>
+            <div>
+              <dt>Location</dt>
+              <dd><%= character.mapName %></dd>
+            </div>
+          </dl>
+
+          <div class="mzp-profile-panels">
+            <section class="mzp-panel" aria-labelledby="mzp-profile-stats-title">
+              <div class="mzp-panel-head">
+                <h2 class="mzp-panel-title" id="mzp-profile-stats-title">Attributes</h2>
+                <span class="mzp-badge"><%= character.className %></span>
+              </div>
+              <div class="mzp-stat-grid">
+                <% character.stats.forEach(function(stat) { %>
+                  <div class="mzp-stat-row">
+                    <div class="mzp-stat-label">
+                      <span><%= stat.label %> (<%= stat.key %>)</span>
+                      <strong><%= stat.value %></strong>
+                    </div>
+                    <div class="mzp-stat-track" role="img" aria-label="<%= stat.label %>: <%= stat.value %>">
+                      <span class="mzp-stat-fill" style="width: <%= stat.pct %>%;"></span>
+                    </div>
+                  </div>
+                <% }); %>
+              </div>
+              <p class="mzp-meta-note">Bars are scaled relative to this character&rsquo;s highest attribute. Values come from the live character row.</p>
+            </section>
+
+            <section class="mzp-panel" aria-labelledby="mzp-profile-equip-title">
+              <div class="mzp-panel-head">
+                <h2 class="mzp-panel-title" id="mzp-profile-equip-title">Equipment</h2>
+                <span class="mzp-badge">In-game order</span>
+              </div>
+              <p class="mzp-meta-note" style="margin-top: 0;">Read-only equipment slots decoded from the 0.97k inventory blob (10-byte stride, slots 0&ndash;11). Empty and undecodable slots stay labeled rather than guessed.</p>
+              <% if (!character.equipment.available) { %>
+                <p class="mzp-inline-note">Inventory data is unavailable for this character; slot labels are shown without item data.</p>
+              <% } %>
+              <div class="mzp-equip-grid">
+                <% character.equipment.slots.forEach(function(slot) { %>
+                  <div class="mzp-equip-slot <%= slot.empty ? 'is-empty' : (slot.item.known ? 'has-item' : 'is-unknown') %>" data-equip-slot="<%= slot.index %>">
+                    <span class="mzp-equip-slot__label"><%= slot.label %></span>
+                    <% if (slot.empty) { %>
+                      <span class="mzp-equip-slot__empty">Empty</span>
+                    <% } else if (slot.item.known) { %>
+                      <img class="mzp-equip-slot__icon" src="<%= slot.item.icon %>" alt="" width="38" height="38" loading="lazy" data-mzp-fallback="/assets/inventory/unknownItem.jpg">
+                      <span class="mzp-equip-slot__name"><%= slot.item.name %></span>
+                      <span class="mzp-equip-slot__meta"><% if (slot.item.level > 0) { %>+<%= slot.item.level %> &middot; <% } %>Slot <%= slot.index %></span>
+                      <span class="mzp-equip-slot__flags"><% if (slot.item.skill) { %>Skill &middot; <% } %><% if (slot.item.luck) { %>Luck &middot; <% } %>Add <%= slot.item.add %><% if (slot.item.excellent) { %> &middot; Exc <%= slot.item.excellent %><% } %></span>
+                    <% } else { %>
+                      <span class="mzp-equip-slot__unknown">Unknown item (<%= slot.item.section %>:<%= slot.item.index %>)</span>
+                      <span class="mzp-equip-slot__meta">Slot <%= slot.index %> &middot; no item definition</span>
+                    <% } %>
+                  </div>
+                <% }); %>
+              </div>
+            </section>
+          </div>
+
+          <div class="mzp-actions">
+            <a class="mzp-btn mzp-btn--ghost" href="/players/search">SEARCH PLAYERS</a>
+            <a class="mzp-btn mzp-btn--ghost" href="/guides#reset-calculator">RESET CALCULATOR</a>
+          </div>
+        </article>
+      <% } %>
+    </main>
+    <%- include('partials/portal_sidebar_right') %>
+  </div>
+</div>
+<%- include('partials/site_footer') %>

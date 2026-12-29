@@ -37,6 +37,7 @@ const muGuard = require('./lib/mu-guard');
 const playGateway = require('./lib/play-gateway');
 const playTicket = require('./lib/play-ticket');
 const portalV4 = require('./lib/portal-v4');
+const portalV5 = require('./lib/portal-v5');
 
 // Se pone en true cuando ensureSchema confirma que memb__pwd tiene 60 bytes.
 let passwordColumnWide = false;
@@ -915,6 +916,36 @@ async function fetchPlayersOnline() {
   }
 }
 
+async function fetchPortalTopPlayers() {
+  try {
+    const [ranking] = await pool.query(
+      `SELECT Name, cLevel, ResetCount, GrandResetCount, Class
+       FROM \`Character\`
+       WHERE Class IN (${ACTIVE_CLASSES.map(() => '?').join(',')})
+       ORDER BY GrandResetCount DESC, ResetCount DESC, cLevel DESC, Experience DESC
+       LIMIT 5`,
+      ACTIVE_CLASSES
+    );
+    return ranking.map((row) => ({
+      ...row,
+      ClassName: getClassName(row.Class),
+      ClassIcon: getClassIcon(row.Class)
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function buildPortalChrome(now = new Date()) {
+  const [playersOnline, portalTopPlayers] = await Promise.all([fetchPlayersOnline(), fetchPortalTopPlayers()]);
+  return {
+    playersOnline,
+    portalTopPlayers,
+    weekendEvent: portalV4.weekendState(now),
+    serverClockBaku: portalV4.bakuClock(now)
+  };
+}
+
 async function ensureSchema() {
   await ensureSettings(pool);
   await siteInfo.ensureSiteInfo(pool);
@@ -1209,19 +1240,7 @@ app.get('/', async (req, res) => {
     excerpt: makeExcerpt(row.body),
     featuredImage: row.body_is_html ? extractFirstImage(row.body) : ''
   }));
-  const [ranking] = await pool.query(
-    `SELECT Name, cLevel, ResetCount, GrandResetCount, Class
-     FROM \`Character\`
-     WHERE Class IN (${ACTIVE_CLASSES.map(() => '?').join(',')})
-     ORDER BY GrandResetCount DESC, ResetCount DESC, cLevel DESC, Experience DESC
-     LIMIT 10`,
-    ACTIVE_CLASSES
-  );
-  const rankingView = ranking.map((row) => ({
-    ...row,
-    ClassName: getClassName(row.Class),
-    ClassIcon: getClassIcon(row.Class)
-  }));
+  const rankingView = await fetchPortalTopPlayers();
   const playersOnline = await fetchPlayersOnline();
   const timeOptions = resolvedTimeZone
     ? { hour12: false, timeZone: resolvedTimeZone }
@@ -1252,11 +1271,15 @@ app.get('/', async (req, res) => {
     news,
     ranking: rankingView,
     playersOnline,
+    portalTopPlayers: rankingView,
     serverTime,
     events,
     weekendEvent,
     serverClockBaku,
     portalTips: portalV4.PORTAL_TIPS,
+    classProfiles: portalV5.CLASS_PROFILES,
+    patchTimeline: portalV5.PATCH_TIMELINE,
+    rates: portalV4.LIVE_RATES,
     page: 'home',
     pageTitle: `${res.locals.appName} - ${res.locals.t('Inicio')}`
   });
@@ -2140,7 +2163,9 @@ app.get('/players/search', async (req, res) => {
       isOnline: isCharacterPlaying(row.ConnectStat, row.GameIDC, row.Name)
     }));
   }
+  const portalChrome = await buildPortalChrome();
   return res.render('players_search', {
+    ...portalChrome,
     query,
     results,
     page: 'players',
@@ -2148,12 +2173,79 @@ app.get('/players/search', async (req, res) => {
   });
 });
 
-app.get('/guides', (req, res) => {
+app.get('/character/:name', async (req, res) => {
+  const rawName = String(req.params.name || '').trim();
+  const validName = portalV5.validateCharacterName(rawName);
+  let publicCharacter = null;
+  if (validName) {
+    const [rows] = await pool.query(
+      `SELECT c.Name, c.cLevel, c.ResetCount, c.GrandResetCount, c.Class,
+              c.Strength, c.Dexterity, c.Vitality, c.Energy, c.MapNumber, c.Inventory,
+              COALESCE(gm.G_Name, '') AS GuildName,
+              COALESCE(ms.ConnectStat, 0) AS ConnectStat,
+              ac.GameIDC
+       FROM \`Character\` c
+       LEFT JOIN GuildMember gm ON gm.Name = c.Name
+       LEFT JOIN MEMB_STAT ms ON ms.memb___id = c.AccountID
+       LEFT JOIN AccountCharacter ac ON ac.Id = c.AccountID
+       WHERE c.Name = ?
+       LIMIT 1`,
+      [rawName]
+    );
+    if (rows[0]) {
+      const { map: itemDefsMap } = await getItemDefs();
+      publicCharacter = portalV5.buildPublicCharacter(rows[0], {
+        itemDefsMap,
+        getClassName,
+        getClassIcon,
+        getMapName,
+        isCharacterPlaying
+      });
+    }
+  }
+  const portalChrome = await buildPortalChrome();
+  if (!publicCharacter) {
+    return res.status(404).render('character_profile', {
+      ...portalChrome,
+      notFound: true,
+      queryName: portalV5.safeCharacterLabel(rawName),
+      character: null,
+      page: 'character',
+      pageTitle: `${res.locals.appName} - Character Not Found`
+    });
+  }
+  return res.render('character_profile', {
+    ...portalChrome,
+    notFound: false,
+    queryName: publicCharacter.name,
+    character: publicCharacter,
+    page: 'character',
+    pageTitle: `${res.locals.appName} - ${publicCharacter.name}`
+  });
+});
+
+app.get('/market', async (req, res) => {
+  const portalChrome = await buildPortalChrome();
+  return res.render('market', {
+    ...portalChrome,
+    rates: portalV4.LIVE_RATES,
+    page: 'market',
+    pageTitle: `${res.locals.appName} - Market`
+  });
+});
+
+app.get('/guides', async (req, res) => {
+  const portalChrome = await buildPortalChrome();
   return res.render('guides', {
+    ...portalChrome,
     rates: portalV4.LIVE_RATES,
     page: 'guides',
-    pageTitle: `${res.locals.appName} - Starter Guide & Rates`
+    pageTitle: `${res.locals.appName} - Wiki & Guides`
   });
+});
+
+app.get('/wiki', (req, res) => {
+  return res.redirect(301, '/guides');
 });
 
 app.get('/rates', (req, res) => {
