@@ -6,6 +6,7 @@ node_modules/
 /server/out/
 /server/build/
 /server/Source/MuServer/bin/
+/build/
 
 # Ajustes locales de cada instalación (puertos, proxy); Compose los carga solo.
 docker-compose.override.yml

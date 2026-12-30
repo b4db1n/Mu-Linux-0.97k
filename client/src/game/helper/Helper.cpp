@@ -10,6 +10,7 @@
 
 #include "stdafx.h"
 #include "game/helper/Helper.h"
+#include "game/helper/HelperRules.h"
 #include "app/config/UserSettings.h"
 #include "game/core/HeroVitals.h"
 #include "platform/ITimer.h"
@@ -34,19 +35,22 @@ DWORD s_lastPickupTick = 0;
 
 bool Helper_Blocked()
 {
-    if (SceneFlag != 5 || Hero == nullptr) return true;
-    if (AsCharacter(Hero)->Dead != 0) return true;
-    if (LoadingWorld != 0) return true;             // teleport/carga en curso
-    if (ErrorMessage != MESSAGE_NONE) return true;  // carteles/menú/opciones
+    HelperRules::GateState state;
+    state.sceneFlag = (int)SceneFlag;
+    state.heroPresent = Hero != nullptr;
+    state.heroDead = state.sceneFlag == 5 && Hero != nullptr && AsCharacter(Hero)->Dead != 0;
+    state.loadingWorld = LoadingWorld != 0;             // teleport/carga en curso
+    state.errorMessage = ErrorMessage != MESSAGE_NONE;  // carteles/menú/opciones
     // Chat y campos de texto.
-    if (InputEnable != 0 || TabInputEnable != 0 || GuildInputEnable != 0) return true;
-    if (SkinWindow::HasTextFocus() || AccountWindow::HasTextFocus()) return true;
+    state.textFocus = InputEnable != 0 || TabInputEnable != 0 || GuildInputEnable != 0 ||
+        SkinWindow::HasTextFocus() || AccountWindow::HasTextFocus();
     // Paneles, trade, baúl, tiendas, ventanas de evento.
-    if (InventoryOpened || CharacterOpened || ShopOpened || WarehouseOpened ||
+    state.panelOpen = InventoryOpened || CharacterOpened || ShopOpened || WarehouseOpened ||
         ChaosMixOpened || TradeOpened || EventWindowOpened || GuildCreatorOpened ||
-        PartyOpened || GuildOpened || ServerDivisionOpened || _g_bEventChipDialogEnable) return true;
-    if (gMoveList.IsOpen() || gEventTimer.IsOpen()) return true;
-    return false;
+        PartyOpened || GuildOpened || ServerDivisionOpened || _g_bEventChipDialogEnable;
+    state.moveListOpen = gMoveList.IsOpen();
+    state.eventTimerOpen = gEventTimer.IsOpen();
+    return HelperRules::IsBlocked(state);
 }
 }
 
@@ -83,13 +87,14 @@ void Helper_Tick()
     if (gUserSettings.GetHelperAutoAttack()) s_attackHeld = true;
 
     // Auto-poción: vida primero; si no hubo poción de vida, prueba maná.
-    if (gUserSettings.GetHelperAutoPotion() && (DWORD)(now - s_lastPotionTick) >= kPotionIntervalMs) {
+    if (gUserSettings.GetHelperAutoPotion() &&
+        HelperRules::IntervalElapsed(now, s_lastPotionTick, kPotionIntervalMs)) {
         const uint64_t hp = gHeroVitals.GetCurrent(VITAL_LIFE);
         const uint64_t maxHp = gHeroVitals.GetMax(VITAL_LIFE);
         const uint64_t mp = gHeroVitals.GetCurrent(VITAL_MANA);
         const uint64_t maxMp = gHeroVitals.GetMax(VITAL_MANA);
-        const bool lowHp = maxHp > 0 && hp * 100 < maxHp * (uint64_t)gUserSettings.GetHelperHpPercent();
-        const bool lowMp = maxMp > 0 && mp * 100 < maxMp * (uint64_t)gUserSettings.GetHelperMpPercent();
+        const bool lowHp = HelperRules::BelowPercent(hp, maxHp, gUserSettings.GetHelperHpPercent());
+        const bool lowMp = HelperRules::BelowPercent(mp, maxMp, gUserSettings.GetHelperMpPercent());
         bool used = false;
         if (lowHp) used = HUD_UseQuickItem(0);   // slot 0 = vida (Q)
         if (!used && lowMp) used = HUD_UseQuickItem(1); // slot 1 = maná (W)
@@ -99,7 +104,8 @@ void Helper_Tick()
     // Auto-recogida: solo ítems visibles dentro de ±2 tiles del héroe, que es
     // lo que valida CMap::CheckItemGive en el server.  HUD_PickUpNearestItem
     // respeta SendGetItem, el ítem en el cursor y el inventario lleno.
-    if (gUserSettings.GetHelperAutoPickup() && (DWORD)(now - s_lastPickupTick) >= kPickupIntervalMs) {
+    if (gUserSettings.GetHelperAutoPickup() &&
+        HelperRules::IntervalElapsed(now, s_lastPickupTick, kPickupIntervalMs)) {
         HUD_PickUpNearestItem(true);
         s_lastPickupTick = now;
     }

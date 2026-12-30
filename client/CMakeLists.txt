@@ -555,6 +555,7 @@ set(MU_HEADERS
     src/game/core/MapInfoTable.h
     src/game/core/HeroVitals.h
     src/game/helper/Helper.h
+    src/game/helper/HelperRules.h
     src/net/Network.h
     src/net/NetChannel.h
     src/net/ContentSync.h

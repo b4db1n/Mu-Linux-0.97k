@@ -1,17 +1,7 @@
 #pragma once
 
 #include "User.h"
-
-struct EXPERIENCE_TABLE_INFO
-{
-	int MinLevel;
-	int MaxLevel;
-	int MinReset;
-	int MaxReset;
-	int MinGrandReset;
-	int MaxGrandReset;
-	int ExperienceRate;
-};
+#include "ExperienceTableMath.h"
 
 class CExperienceTable
 {
