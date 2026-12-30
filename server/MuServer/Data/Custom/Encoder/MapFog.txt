@@ -1,0 +1,71 @@
+//********************************************************************************************************//
+//********************************************************************************************************//
+//********************************************************************************************************//
+//******** MAP FOG
+//******** Developer: Nico
+//********
+//******** MapNumber -> Number of the map (Range 0~31)
+//******** DayRed -> Day Red Fog Color [0 ~ 255]
+//******** DayGreen -> Day Green Fog Color [0 ~ 255]
+//******** DayBlue -> Day Blue Fog Color [0 ~ 255]
+//******** NightRed -> Night Red Fog Color [0 ~ 255]
+//******** NightGreen -> Night Green Fog Color [0 ~ 255]
+//******** NightBlue -> Night Blue Fog Color [0 ~ 255]
+//********
+//******** Example
+//******** MapNumber	DayRed		DayGreen	DayBlue		NightRed	NightGreen	NightBlue	Comment
+//******** 0		10		20		14		0		0		0		// Lorencia
+//********************************************************************************************************//
+//********************************************************************************************************//
+//********************************************************************************************************//
+
+// MapNumber	DayRed		DayGreen	DayBlue		NightRed	NightGreen	NightBlue	Comment
+
+0		10		20		14		0		0		0		// Lorencia
+1		127		178		255		0		0		0		// Dungeon
+2		0		0		10		0		0		0		// Devias
+3		127		178		255		0		0		0		// Noria
+4		127		178		255		0		0		0		// LostTower
+5		127		178		255		0		0		0		// Dare Devil
+6		127		178		255		0		0		0		// Stadium
+7		127		178		255		0		0		0		// Atlans
+8		127		178		255		0		0		0		// Tarkan
+9		127		178		255		0		0		0		// Devil Square
+10		3		25		44		0		0		0		// Icarus
+11		127		178		255		0		0		0		// Blood Castle 1
+12		127		178		255		0		0		0		// Blood Castle 2
+13		127		178		255		0		0		0		// Blood Castle 3
+14		127		178		255		0		0		0		// Blood Castle 4
+15		127		178		255		0		0		0		// Blood Castle 5
+16		127		178		255		0		0		0		// Blood Castle 6
+
+end
+
+//********************************************************************************************************//
+//******** DISTANCIAS (opcional): MapNumber Start End
+//******** Start -> distancia (unidades del mundo, 100 = una casilla) donde empieza la niebla
+//******** End   -> distancia donde la niebla es total. Sin este bloque: 2000 2700.
+//******** Con la camara 3D del cliente las distancias se estiran con su alcance.
+//********************************************************************************************************//
+
+// MapNumber	Start	End	Comment
+
+0		2400	3200	// Lorencia
+1		2400	3200	// Dungeon
+2		2400	3200	// Devias
+3		2400	3200	// Noria
+4		2400	3200	// LostTower
+5		2400	3200	// Dare Devil
+6		2400	3200	// Stadium
+7		2400	3200	// Atlans
+8		2400	3200	// Tarkan
+9		2400	3200	// Devil Square
+10		2400	3200	// Icarus
+11		2400	3200	// Blood Castle 1
+12		2400	3200	// Blood Castle 2
+13		2400	3200	// Blood Castle 3
+14		2400	3200	// Blood Castle 4
+15		2400	3200	// Blood Castle 5
+16		2400	3200	// Blood Castle 6
+
+end

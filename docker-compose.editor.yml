@@ -14,7 +14,12 @@ services:
     volumes:
       - mu_data:/opt/mu/Data:rw
       - mu_gameserver_data:/opt/mu/GameServer/Data:rw
+      # Parches del launcher (panel web, "Versión y parches"): el mismo volumen
+      # que mu-server publica con mu-patch.
+      - mu_patches:/opt/mu/Data/Patches:rw
       - mu_editor_backups:/backups
+      # Logs del server, para verlos en vivo desde el panel (sólo lectura).
+      - mu_gameserver_log:/opt/mu/GameServer/LOG:ro
     networks:
       - default
     # Optional: expose API to host for direct testing
@@ -27,11 +32,6 @@ services:
       EDITOR_API_URL: ${EDITOR_API_URL}
       EDITOR_MAX_SNAPSHOTS: ${EDITOR_MAX_SNAPSHOTS}
 
-  mu-server:
-    volumes:
-      - mu_data:/opt/mu/Data:rw
-      - mu_gameserver_data:/opt/mu/GameServer/Data:rw
-
 networks:
   proxy_net:
     external: true
@@ -39,4 +39,6 @@ networks:
 volumes:
   mu_data:
   mu_gameserver_data:
+  mu_gameserver_log:
   mu_editor_backups:
+  mu_patches:

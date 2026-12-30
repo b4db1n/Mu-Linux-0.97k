@@ -175,3 +175,41 @@ footer a:hover {
 .language-flag img { border-radius:2px; }
 .language-flag:is(:hover,:focus-visible,.selected) { border-color:#8cdaff; box-shadow:0 0 0 1px #8cdaff; }
 .theme-daedalus-elf .language-flag { background:#eff8ff; color:#203e56!important; }
+
+/* Enlace "Jugar" del menú: el mismo formato que los demás, con una cinta BETA
+   en la esquina. */
+.nav-link.play-link { position: relative; }
+.play-link .play-ribbon {
+  position: absolute;
+  top: -7px;
+  right: -14px;
+  padding: 3px 6px;
+  border-radius: 2px;
+  background: #c62828;
+  color: #fff;
+  font: 700 9px/1 sans-serif;
+  letter-spacing: .08em;
+  text-shadow: none;
+  transform: rotate(14deg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .5);
+  pointer-events: none;
+}
+.offcanvas .play-link { display: inline-block; }
+
+/* Franja de información del servidor en el inicio (Configuración > Información):
+   una línea que se desliza; se frena con el mouse encima y queda quieta si el
+   sistema pide menos movimiento. */
+.server-info-bar { border-radius: 12px; overflow: hidden; padding: 12px 0; }
+.server-info-track { display: flex; width: max-content; animation: server-info-slide 30s linear infinite; }
+.server-info-bar:hover .server-info-track { animation-play-state: paused; }
+.server-info-list { display: flex; margin: 0; padding: 0; list-style: none; }
+.server-info-item { display: flex; align-items: baseline; gap: 8px; padding: 0 28px; white-space: nowrap; border-right: 1px solid rgba(127, 127, 127, .3); }
+.server-info-label { font-weight: 700; color: #a06a24; }
+.server-info-value { font-size: 1.15rem; }
+.server-info-detail { font-size: .85rem; }
+@keyframes server-info-slide { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .server-info-track { animation: none; width: auto; }
+  .server-info-list[aria-hidden] { display: none; }
+  .server-info-list { flex-wrap: wrap; justify-content: center; row-gap: 8px; }
+}

@@ -3,5 +3,24 @@ kayito_ref/
 web/_template/
 node_modules/
 
-/out/
-/Source/MuServer/bin/
+/server/out/
+/server/build/
+/server/Source/MuServer/bin/
+
+# Ajustes locales de cada instalación (puertos, proxy); Compose los carga solo.
+docker-compose.override.yml
+
+# Audios de los emotes: son de terceros (Epic Games), no se redistribuyen.
+# El README.md de la carpeta si se versiona; explica como agregarlos.
+client/bin/Client/Content/audio/sound/Dances/*
+!client/bin/Client/Content/audio/sound/Dances/README.md
+
+# Credenciales locales.
+.env
+
+# Archivos de la versión web que sirve mu-web en /jugar (MU_WEB_CLIENT_PATH).
+/web-client/
+
+# compile.sh: respuestas del admin y clientes compilados.
+/client/tools/compile/compile.conf
+/dist/

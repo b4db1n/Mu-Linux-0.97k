@@ -1,8 +1,12 @@
 FROM node:20-alpine
 
-LABEL org.opencontainers.image.version="0.97.20" org.opencontainers.image.source="https://github.com/EmanuelCatania/Mu-Linux-0.97k"
+LABEL org.opencontainers.image.version="0.97.58" org.opencontainers.image.source="https://github.com/EmanuelCatania/Mu-Linux"
 
 WORKDIR /app
+
+# bsdtar (libarchive): descomprime los zip, rar, 7z y tar que el panel sube como
+# parches del launcher.
+RUN apk add --no-cache libarchive-tools
 
 COPY package.json package-lock.json* ./
 RUN npm install --omit=dev

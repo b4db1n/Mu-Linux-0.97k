@@ -3,7 +3,8 @@ set -euo pipefail
 
 # Run from the repository root after publishing the server image for both architectures.
 RELEASE_DIR=${RELEASE_DIR:-dist/pterodactyl-release}
-SERVER_IMAGE=${SERVER_IMAGE:-emapupi/mu-linux-97k:0.97.30}
+VERSION=${VERSION:-0.97.58}
+SERVER_IMAGE=${SERVER_IMAGE:-emapupi/mu-linux-97k:$VERSION}
 
 if [ "$RELEASE_DIR" != "dist/pterodactyl-release" ]; then
   echo "For safety, RELEASE_DIR must be dist/pterodactyl-release" >&2
@@ -24,7 +25,11 @@ package_server() {
     "$stage/ConnectServer/ConnectServer" \
     "$stage/JoinServer/JoinServer" \
     "$stage/DataServer/DataServer" \
-    "$stage/GameServer/GameServer"
+    "$stage/GameServer/GameServer" \
+    "$stage/mu-data" \
+    "$stage/mu-trace" \
+    "$stage/mu-guard" \
+    "$stage/mu-patch"
   tar -C "$stage" -czf "$RELEASE_DIR/mu-linux-97k-server-${arch}.tar.gz" .
   rm -rf "$stage"
 }
@@ -32,7 +37,7 @@ package_server() {
 package_server linux/amd64 amd64
 package_server linux/arm64 arm64
 tar --exclude='node_modules' --exclude='.env' -C web -czf "$RELEASE_DIR/mu-linux-97k-web.tar.gz" .
-python3 - "$RELEASE_DIR/Pterodactyl-eggs-v0.2.0.zip" 'Pterodactyl eggs' <<'PY'
+python3 - "$RELEASE_DIR/Pterodactyl-eggs-$VERSION.zip" 'Pterodactyl eggs' <<'PY'
 import pathlib
 import sys
 import zipfile

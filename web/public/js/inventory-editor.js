@@ -130,6 +130,9 @@
     const add = (bytes[1] & 3) + ((bytes[7] & 64) / 16);
     const serial = ((bytes[3] << 24) | (bytes[4] << 16) | (bytes[5] << 8) | bytes[6]) >>> 0;
     const excellent = bytes[7] & 63;
+    // Byte 8: color del Glow Crystal (5 bits bajos) y, desde la 0.99, la opción
+    // de set de un ancient (3 bits altos).  No se edita acá: se conserva.
+    const extra = bytes[8];
     return {
       id: nextItemId++,
       section,
@@ -141,6 +144,7 @@
       luck,
       add,
       excellent,
+      extra,
       serial,
       bytes: Uint8Array.from(bytes)
     };
@@ -164,7 +168,7 @@
     if (itemIndex & 0x100) bytes[7] |= 0x80;
     if (item.add > 3) bytes[7] |= 0x40;
     bytes[7] |= item.excellent & 0x3f;
-    bytes[8] = 0;
+    bytes[8] = (item.extra || 0) & 0xff;
     bytes[9] = ((itemIndex & 0x1e0) >> 5) & 0xff;
     return bytes;
   }
@@ -380,8 +384,13 @@
       const img = document.createElement('img');
       img.src = `/assets/items/${item.section}/${item.index}.jpg`;
       img.alt = item.def?.name || 'Item';
+      // Sin imagen (agregados y custom): un "(?)" que ocupa el tamaño real del item.
       img.onerror = () => {
-        img.src = '/assets/inventory/unknownItem.jpg';
+        const unknown = document.createElement('span');
+        unknown.className = 'item-unknown';
+        unknown.textContent = '(?)';
+        unknown.title = img.alt;
+        img.replaceWith(unknown);
       };
       el.appendChild(img);
       grid.appendChild(el);
@@ -400,8 +409,13 @@
         const img = document.createElement('img');
         img.src = `/assets/items/${item.section}/${item.index}.jpg`;
         img.alt = item.def?.name || 'Item';
+        // Sin imagen (agregados y custom): un "(?)" que ocupa el tamaño real del item.
         img.onerror = () => {
-          img.src = '/assets/inventory/unknownItem.jpg';
+          const unknown = document.createElement('span');
+          unknown.className = 'item-unknown';
+          unknown.textContent = '(?)';
+          unknown.title = img.alt;
+          img.replaceWith(unknown);
         };
         el.appendChild(img);
         slotEl.appendChild(el);

@@ -8,10 +8,37 @@ const rateLimit = require('express-rate-limit');
 const sanitizeHtml = require('sanitize-html');
 const fs = require('fs');
 const path = require('path');
-const { ensureSettings, readSettings, registerSettings } = require('./lib/site-settings');
+const { ensureSettings, readSettings, registerSettings, csrf: settingsCsrf } = require('./lib/site-settings');
+const siteInfo = require('./lib/site-info');
 const { translator, locales, registerCatalogs, resolveLanguage } = require('./lib/i18n');
 const { getCountryInfo, isPrivateIp, displayGameIp, isGeoEnabled } = require('./lib/geo');
 const { parseGameMaster, buildStaffIndex, lookupStaff } = require('./lib/game-master');
+const translations = require('./lib/translations');
+const customItems = require('./lib/custom-items');
+const itemRows = require('./lib/item-rows');
+const itemExtras = require('./lib/item-extras');
+const noticeLimits = require('./lib/notices');
+const accountPassword = require('./lib/account-password');
+const accountSecurity = require('./lib/account-security');
+const characterStats = require('./lib/character-stats');
+const emailCodes = require('./lib/email-codes');
+const mailer = require('./lib/mailer');
+const spawns = require('./lib/spawns');
+const mapsLib = require('./lib/maps');
+const dropsLib = require('./lib/drops');
+const gatesLib = require('./lib/gates');
+const summonsLib = require('./lib/summons');
+const launcherPanel = require('./lib/launcher-panel');
+const chaosRecipes = require('./lib/chaos-recipes');
+const skinsLib = require('./lib/skins');
+const zonesLib = require('./lib/zones');
+const mapFoldersLib = require('./lib/map-folders');
+const muGuard = require('./lib/mu-guard');
+const playGateway = require('./lib/play-gateway');
+const playTicket = require('./lib/play-ticket');
+
+// Se pone en true cuando ensureSchema confirma que memb__pwd tiene 60 bytes.
+let passwordColumnWide = false;
 const {
   SOURCE_COOKIE,
   SOURCE_MAX_AGE_MS,
@@ -28,7 +55,8 @@ const {
   cleanPath
 } = require('./lib/acquisition');
 
-const app = express();
+const { guardAsync, errorPage } = require('./lib/async-routes');
+const app = guardAsync(express());
 
 const {
   DB_HOST = 'mysql',
@@ -79,22 +107,74 @@ const pool = mysql.createPool({
   database: DB_NAME,
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0
+  queueLimit: 0,
+  // Los nombres y textos son utf8mb4 (0.97.40).
+  charset: 'utf8mb4'
 });
 
 const sessionStore = new MySQLStore({}, pool);
 
+// Versión web del cliente (lib/play-files.js).  Antes de helmet, que pondría su
+// CSP (sin wasm ni hilos), y del tope por IP: al jugar se bajan miles de
+// archivos.
+const playFiles = require('./lib/play-files').router(process.env.MU_WEB_CLIENT_DIR);
+if (playFiles) app.use('/jugar', playFiles);
+
+// CSP: los scripts inline y los onclick de las vistas obligan a 'unsafe-inline'.
+// Las noticias pueden traer imágenes de cualquier origen y videos de YouTube/Vimeo
+// (los mismos hosts que permite sanitizeHtml), y el captcha es Turnstile. Sin
+// upgrade-insecure-requests: el panel también corre por HTTP (LAN, Pterodactyl).
 app.use(helmet({
-  contentSecurityPolicy: false
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", 'https://challenges.cloudflare.com'],
+      scriptSrcAttr: ["'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https:'],
+      imgSrc: ["'self'", 'data:', 'https:', 'http:'],
+      fontSrc: ["'self'", 'data:', 'https:'],
+      connectSrc: ["'self'", 'https://challenges.cloudflare.com'],
+      frameSrc: ["'self'", 'https://challenges.cloudflare.com', 'https://www.youtube.com', 'https://youtube.com', 'https://youtu.be', 'https://player.vimeo.com'],
+      upgradeInsecureRequests: null
+    }
+  }
 }));
 app.set('trust proxy', trustProxyEnabled ? 1 : false);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Parches del operador para el launcher (lib/updates.js), con su propio límite.
+// Los publica mu-server en el volumen mu_patches, montado acá de sólo lectura.
+if (process.env.MU_UPDATE_ENABLED === '1') {
+  const updatesDir = process.env.UPDATES_DIR || path.join(__dirname, 'updates', 'published');
+  const perMinute = Number.parseInt(process.env.UPDATES_RATE_LIMIT_PER_MINUTE || '120', 10) || 120;
+  app.use('/updates', require('./lib/updates').updatesRouter(updatesDir, { perMinute }));
+}
+
+// Tope general por IP para todo lo dinámico (los estáticos quedan afuera).
+// Detrás de un proxy hace falta TRUST_PROXY: si no, todos comparten la IP del proxy.
+const WEB_RATE_LIMIT = Math.max(1, Number.parseInt(process.env.WEB_RATE_LIMIT_PER_MINUTE || '600', 10) || 600);
+app.use(rateLimit({
+  windowMs: 60 * 1000,
+  max: WEB_RATE_LIMIT,
+  standardHeaders: true,
+  legacyHeaders: false
+}));
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'ejs');
 
+// Versión de la hoja de estilos: cambia con el archivo, así un cambio de CSS no se
+// queda en la caché del navegador ni del proxy.
+let cssVersion = String(Date.now());
+try {
+  cssVersion = String(Math.floor(fs.statSync(path.join(__dirname, 'public', 'css', 'app.css')).mtimeMs));
+} catch (err) {
+  // Sin el archivo se usa la hora de arranque.
+}
+
 app.use((req, res, next) => {
+  res.locals.cssVersion = cssVersion;
   res.locals.editorEnabled = editorEnabled;
   res.locals.editorApiUrl = EDITOR_API_URL;
   res.locals.editorMaxBackups = editorMaxBackups;
@@ -111,6 +191,9 @@ app.use(session({
   cookie: {
     httpOnly: true,
     sameSite: 'lax',
+    // 'auto': Secure cuando la petición llega por HTTPS (con TRUST_PROXY, también
+    // detrás de un proxy); por HTTP plano la sesión sigue funcionando.
+    secure: 'auto',
     maxAge: 1000 * 60 * 60 * 6
   }
 }));
@@ -306,7 +389,7 @@ const MAP_NAMES = {
   3: 'Noria',
   4: 'Lost Tower',
   5: 'Exile',
-  6: 'Arena',
+  6: 'Stadium',
   7: 'Atlans',
   8: 'Tarkan',
   9: 'Devil Square 1',
@@ -316,7 +399,8 @@ const MAP_NAMES = {
   13: 'Blood Castle 3',
   14: 'Blood Castle 4',
   15: 'Blood Castle 5',
-  16: 'Blood Castle 6'
+  16: 'Blood Castle 6',
+  17: 'Duel Arena'
 };
 
 function getClassName(value) {
@@ -684,24 +768,62 @@ function parseItemTxt(content) {
   return defs;
 }
 
-function getItemDefs() {
-  if (cachedItemDefs && cachedItemDefsMap) return { defs: cachedItemDefs, map: cachedItemDefsMap };
+// La lista de items sale del mismo Data/Item/Item.txt que lee el server (por la
+// API del editor), así los agregados (índices >= 32 por sección) y los que se
+// suman después aparecen solos. Los .toml de Data/Items no definen items: sólo
+// agregan datos (modelo, precio, tooltip...) a filas que ya están en Item.txt.
+// Sin editor, o si la API falla, se usa la copia empaquetada (ITEM_TXT_PATH o
+// data/item.txt), que sólo trae los vanilla.
+const ITEM_DEFS_TTL_MS = 30 * 1000;
+let cachedItemDefsAt = 0;
+let cachedItemDefsSource = '';
+
+function readLocalItemTxt() {
   const defaultPath = path.join(__dirname, 'data', 'item.txt');
   const itemPath = process.env.ITEM_TXT_PATH || defaultPath;
-  let raw = '';
   try {
-    raw = fs.readFileSync(itemPath, 'utf8');
+    return fs.readFileSync(itemPath, 'utf8');
   } catch {
-    raw = '';
+    return '';
   }
+}
+
+async function getItemDefs() {
+  if (cachedItemDefs && cachedItemDefsMap && Date.now() - cachedItemDefsAt < ITEM_DEFS_TTL_MS) {
+    return { defs: cachedItemDefs, map: cachedItemDefsMap, source: cachedItemDefsSource };
+  }
+  let raw = '';
+  let source = 'local';
+  if (editorEnabled) {
+    try {
+      const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent('Data/Item/Item.txt')}`);
+      if (data && typeof data.content === 'string' && data.content.trim()) {
+        raw = data.content;
+        source = 'server';
+      }
+    } catch (err) {
+      console.warn('[item-defs] No se pudo leer Data/Item/Item.txt del server:', err.message);
+    }
+  }
+  if (!raw) raw = readLocalItemTxt();
   const defs = parseItemTxt(raw);
+  // Si el server devolvió algo que no parsea, mejor la copia local que una lista vacía.
+  if (!defs.length && source === 'server') {
+    const fallback = parseItemTxt(readLocalItemTxt());
+    if (fallback.length) {
+      defs.push(...fallback);
+      source = 'local';
+    }
+  }
   const map = new Map();
   for (const def of defs) {
     map.set(`${def.section}:${def.index}`, def);
   }
   cachedItemDefs = defs;
   cachedItemDefsMap = map;
-  return { defs, map };
+  cachedItemDefsAt = Date.now();
+  cachedItemDefsSource = source;
+  return { defs, map, source };
 }
 
 function parseMapManager(content) {
@@ -762,7 +884,7 @@ async function fetchItemSerial() {
 }
 
 async function applySerialsIfNeeded(buffer) {
-  const { map } = getItemDefs();
+  const { map } = await getItemDefs();
   for (let offset = 0; offset + 10 <= buffer.length; offset += 10) {
     const chunk = buffer.subarray(offset, offset + 10);
     const item = decodeItemBytes(chunk);
@@ -790,6 +912,7 @@ async function fetchPlayersOnline() {
 
 async function ensureSchema() {
   await ensureSettings(pool);
+  await siteInfo.ensureSiteInfo(pool);
   const conn = await pool.getConnection();
   try {
     await conn.query(`
@@ -854,6 +977,30 @@ async function ensureSchema() {
       await conn.query('ALTER TABLE MEMB_INFO MODIFY created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP');
     }
 
+    // Contraseñas con bcrypt: memb__pwd tiene que entrar el hash de 60 bytes
+    // (Migrate-password-hash.sql). Agrandarla no toca lo guardado.
+    try {
+      const [pwdCols] = await conn.query(
+        `SELECT CHARACTER_OCTET_LENGTH AS len
+         FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = ?
+           AND TABLE_NAME = 'MEMB_INFO'
+           AND COLUMN_NAME = 'memb__pwd'`,
+        [DB_NAME]
+      );
+      if (Number(pwdCols[0]?.len || 0) < accountPassword.HASH_LENGTH) {
+        await conn.query('ALTER TABLE MEMB_INFO MODIFY memb__pwd VARBINARY(60) NOT NULL');
+      }
+      passwordColumnWide = true;
+    } catch (err) {
+      passwordColumnWide = false;
+      console.error('No se pudo agrandar MEMB_INFO.memb__pwd; las contraseñas siguen en MD5:', err.message);
+    }
+
+    // Contraseña secundaria de la cuenta (la misma tabla que crea el JoinServer).
+    await accountSecurity.ensureTable(conn);
+    await emailCodes.ensureTables(conn);
+
     await conn.query(`
       CREATE TABLE IF NOT EXISTS web_public_ip (
         account_id VARCHAR(10) NOT NULL,
@@ -862,6 +1009,8 @@ async function ensureSchema() {
         PRIMARY KEY (account_id)
       )
     `);
+
+    await conn.query(playTicket.TABLE_SQL);
 
     await conn.query(`
       CREATE TABLE IF NOT EXISTS web_account_source (
@@ -922,6 +1071,11 @@ async function verifyTurnstile(token, remoteIp) {
 app.use((req, res, next) => {
   res.locals.turnstileSiteKey = TURNSTILE_SITE_KEY;
   res.locals.session = req.session;
+  // Versión web del cliente publicada: el menú muestra "Jugar".
+  res.locals.playEnabled = !!playFiles;
+  // "play": el login o el registro se abrieron desde Jugar y vuelven al juego.
+  const nextPage = (req.body && req.body.next) || req.query.next;
+  res.locals.next = nextPage === 'play' && playFiles ? 'play' : '';
   res.locals.appName = 'MuLinux';
   res.locals.year = new Date().getFullYear();
   res.locals.timeZone = resolvedTimeZone;
@@ -933,8 +1087,10 @@ app.use((req, res, next) => {
 // La misma configuración alimenta las vistas públicas, el admin y el editor.
 app.use(async (req, res, next) => {
   try {
-    const settings = await readSettings(pool);
+    const [settings, info] = await Promise.all([readSettings(pool), siteInfo.readSiteInfo(pool)]);
     res.locals.siteSettings = settings;
+    res.locals.siteInfo = info;
+    if (info.title) res.locals.appName = info.title;
     // El visitante elige su idioma sin modificar el predeterminado del servidor.
     const language = resolveLanguage(req, settings.language);
     res.locals.language = language;
@@ -949,6 +1105,7 @@ app.use(async (req, res, next) => {
 });
 registerCatalogs(app);
 registerSettings(app, { pool, requireAdmin, requirePassword: requireAdminPasswordChange, editorEnabled, editorRequest });
+siteInfo.registerSiteInfo(app, { pool, requireAdmin, requirePassword: requireAdminPasswordChange, csrf: settingsCsrf });
 
 const STAFF_CACHE_MS = 15000;
 let staffCache = { at: 0, byName: new Map(), names: [] };
@@ -1084,32 +1241,38 @@ app.get('/', async (req, res) => {
     };
   }).filter(Boolean);
 
-  res.render('home', { news, ranking: rankingView, playersOnline, serverTime, events, page: 'home', pageTitle: 'MuLinux - Inicio' });
+  res.render('home', { news, ranking: rankingView, playersOnline, serverTime, events, page: 'home', pageTitle: `${res.locals.appName} - ${res.locals.t('Inicio')}` });
 });
 
 app.get('/register', (req, res) => {
-  res.render('register', { error: null, page: 'register', pageTitle: 'MuLinux - Registro' });
+  res.render('register', { error: null, page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
 });
 
 app.post('/register', authLimiter, async (req, res) => {
   const { account, password, confirm, email, name } = req.body;
+  const protection = ['password', 'app'].includes(req.body.protection) ? req.body.protection : 'none';
+  const secondary = String(req.body.secondary || '');
 
   if (!account || !password || !confirm || !email) {
-    return res.render('register', { error: 'Completa todos los campos.', page: 'register', pageTitle: 'MuLinux - Registro' });
+    return res.render('register', { error: 'Completa todos los campos.', page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
   }
 
   if (!/^[a-zA-Z0-9]{4,10}$/.test(account)) {
-    return res.render('register', { error: 'El usuario debe tener 4-10 caracteres alfanumericos.', page: 'register', pageTitle: 'MuLinux - Registro' });
+    return res.render('register', { error: 'El usuario debe tener 4-10 caracteres alfanumericos.', page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
   }
 
   if (password.length < 6 || password !== confirm) {
-    return res.render('register', { error: 'La contrasena debe tener al menos 6 caracteres y coincidir.', page: 'register', pageTitle: 'MuLinux - Registro' });
+    return res.render('register', { error: 'La contrasena debe tener al menos 6 caracteres y coincidir.', page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
+  }
+
+  if (protection === 'password' && !accountSecurity.validSecondary(secondary)) {
+    return res.render('register', { error: 'La contraseña secundaria lleva de 4 a 10 caracteres, sin espacios ni comillas.', page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
   }
 
   const turnstileToken = req.body['cf-turnstile-response'];
   const turnstileOk = await verifyTurnstile(turnstileToken, req.ip);
   if (!turnstileOk) {
-    return res.render('register', { error: 'Captcha invalido. Intenta nuevamente.', page: 'register', pageTitle: 'MuLinux - Registro' });
+    return res.render('register', { error: 'Captcha invalido. Intenta nuevamente.', page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
   }
 
   const conn = await pool.getConnection();
@@ -1118,17 +1281,18 @@ app.post('/register', authLimiter, async (req, res) => {
     const [existing] = await conn.query('SELECT memb___id FROM MEMB_INFO WHERE memb___id = ? LIMIT 1', [account]);
     if (existing.length > 0) {
       await conn.rollback();
-      return res.render('register', { error: 'La cuenta ya existe.', page: 'register', pageTitle: 'MuLinux - Registro' });
+      return res.render('register', { error: 'La cuenta ya existe.', page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
     }
 
     const membName = name && name.trim().length > 0 ? name.trim().slice(0, 10) : account;
     const sno = randomDigits(18);
 
+    const storedPassword = await accountPassword.make(password, passwordColumnWide);
     await conn.query(
       `INSERT INTO MEMB_INFO
        (memb___id, memb__pwd, memb_name, mail_addr, sno__numb, AccountLevel, AccountExpireDate, bloc_code, Bloc_Expire, created_at)
-       VALUES (?, UNHEX(MD5(?)), ?, ?, ?, 0, NOW(), '0', '1900-01-01 00:00:00', NOW())`,
-      [account, password, membName, email, sno]
+       VALUES (?, ${storedPassword.sql}, ?, ?, ?, 0, NOW(), '0', '1900-01-01 00:00:00', NOW())`,
+      [account, storedPassword.value, membName, email, sno]
     );
 
     await conn.query(
@@ -1141,10 +1305,19 @@ app.post('/register', authLimiter, async (req, res) => {
       [account]
     );
 
+    // Fila de seguridad: la secundaria elegida, o ninguna.  Con "app" la
+    // cuenta nace sin protección y se activa al confirmar el primer código.
+    if (protection === 'password') await accountSecurity.setPassword(conn, account, secondary, req.ip);
+    else await accountSecurity.save(conn, account, accountSecurity.MODE_NONE, '', req.ip);
+
     await rememberAccountSource(conn, account, sourceFromRequest(req), true);
 
     await conn.commit();
-    return res.redirect('/login');
+    if (protection === 'app') {
+      req.session.user = { id: account };
+      return res.redirect('/account/security/app');
+    }
+    return res.redirect(res.locals.next ? '/login?next=play' : '/login');
   } catch (err) {
     await conn.rollback();
     return res.render('register', { error: 'Error al crear la cuenta.', page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
@@ -1152,6 +1325,27 @@ app.post('/register', authLimiter, async (req, res) => {
     conn.release();
   }
 });
+
+// Verifica la contraseña de la cuenta del juego y, si estaba guardada con el
+// formato viejo, la reemplaza por el hash bcrypt.
+async function checkAccountPassword(db, accountId, password) {
+  const [rows] = await db.query(
+    `SELECT memb___id, memb__pwd, ${accountPassword.MD5_MATCH_SQL} AS md5Match FROM MEMB_INFO WHERE memb___id = ? LIMIT 1`,
+    [String(password ?? ''), accountId]
+  );
+  if (rows.length === 0) return null;
+  const result = await accountPassword.verify(rows[0].memb__pwd, password, rows[0].md5Match);
+  if (!result.ok) return null;
+  if (result.legacy && passwordColumnWide) {
+    try {
+      const storedPassword = await accountPassword.make(password, true);
+      await db.query('UPDATE MEMB_INFO SET memb__pwd = ? WHERE memb___id = ?', [storedPassword.value, rows[0].memb___id]);
+    } catch {
+      // Sigue entrando con la contraseña vieja; se reintenta la próxima vez.
+    }
+  }
+  return rows[0].memb___id;
+}
 
 app.get('/login', (req, res) => {
   res.render('login', { error: null, page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
@@ -1163,23 +1357,101 @@ app.post('/login', authLimiter, async (req, res) => {
     return res.render('login', { error: 'Completa usuario y contrasena.', page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
   }
 
-  const [rows] = await pool.query(
-    'SELECT memb___id FROM MEMB_INFO WHERE memb___id = ? AND memb__pwd = UNHEX(MD5(?)) LIMIT 1',
-    [account, password]
-  );
+  const accountId = await checkAccountPassword(pool, account, password);
 
-  if (rows.length === 0) {
+  if (!accountId) {
     return res.render('login', { error: 'Credenciales invalidas.', page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
   }
 
   try {
-    await rememberAccountSource(pool, rows[0].memb___id, sourceFromRequest(req), false);
+    await rememberAccountSource(pool, accountId, sourceFromRequest(req), false);
   } catch {
     // A missing source must not block the login.
   }
 
+  // Con app autenticadora falta el código antes de abrir la sesión.
+  if ((await accountSecurity.getMode(pool, accountId)) === accountSecurity.MODE_APP) {
+    req.session.pendingLogin = { id: accountId, next: res.locals.next, at: Date.now() };
+    return res.render('login_code', { error: null, page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
+  }
+
   req.session.user = { id: account };
-  return res.redirect('/account');
+  return res.redirect(res.locals.next ? '/jugar/' : '/account');
+});
+
+app.post('/login/code', authLimiter, async (req, res) => {
+  const pending = req.session.pendingLogin;
+  const pageTitle = `${res.locals.appName} - ${res.locals.t('Ingresar')}`;
+  if (!pending || Date.now() - Number(pending.at || 0) > 5 * 60 * 1000) {
+    delete req.session.pendingLogin;
+    return res.redirect('/login');
+  }
+  const result = await accountSecurity.check(pool, pending.id, String(req.body.code || ''));
+  if (result !== 'ok') {
+    const error = result === 'locked' ? 'Demasiados intentos. Probá de nuevo en unos minutos.' : 'Código incorrecto.';
+    return res.render('login_code', { error, page: 'login', pageTitle });
+  }
+  delete req.session.pendingLogin;
+  req.session.user = { id: pending.id };
+  return res.redirect(pending.next ? '/jugar/' : '/account');
+});
+
+// Recuperar la contraseña con la secundaria (o el código de la app).
+app.get('/recover', (req, res) => {
+  res.render('recover', { error: null, page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Recuperar contraseña')}` });
+});
+
+app.post('/recover', authLimiter, async (req, res) => {
+  const account = String(req.body.account || '');
+  const secondary = String(req.body.secondary || '');
+  const password = String(req.body.password || '');
+  const confirm = String(req.body.confirm || '');
+  const pageTitle = `${res.locals.appName} - ${res.locals.t('Recuperar contraseña')}`;
+  const fail = (error) => res.render('recover', { error, page: 'login', pageTitle });
+
+  if (!/^[a-zA-Z0-9]{1,10}$/.test(account) || !secondary || !password) return fail('Completa todos los campos.');
+  if (password.length < 6 || password.length > 10 || password !== confirm) {
+    return fail('La contrasena debe tener entre 6 y 10 caracteres y coincidir.');
+  }
+  if (!(await verifyTurnstile(req.body['cf-turnstile-response'], req.ip))) return fail('Captcha invalido. Intenta nuevamente.');
+
+  const [rows] = await pool.query('SELECT memb___id FROM MEMB_INFO WHERE memb___id = ? LIMIT 1', [account]);
+  // La misma respuesta si la cuenta no existe o no tiene secundaria: no se
+  // puede usar para averiguar cuentas.
+  const generic = 'No se pudo recuperar la contraseña: revisá la cuenta y la secundaria.';
+  if (rows.length === 0) return fail(generic);
+  const accountId = rows[0].memb___id;
+  if ((await accountSecurity.getMode(pool, accountId)) === accountSecurity.MODE_NONE) return fail(generic);
+  const result = await accountSecurity.check(pool, accountId, secondary);
+  if (result === 'locked') return fail('Demasiados intentos. Probá de nuevo en unos minutos.');
+  if (result !== 'ok') return fail(generic);
+
+  const storedPassword = await accountPassword.make(password, passwordColumnWide);
+  await pool.query(`UPDATE MEMB_INFO SET memb__pwd = ${storedPassword.sql} WHERE memb___id = ?`, [storedPassword.value, accountId]);
+  return res.render('login', { error: null, notice: 'Contraseña cambiada. Ya podés ingresar.', page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
+});
+
+// Jugar en el navegador.  Con sesión va directo al juego; sin sesión pregunta
+// si tiene cuenta (ingresar o registrarse) y después vuelve acá.
+app.get('/play', (req, res) => {
+  if (!playFiles) return res.redirect('/');
+  if (req.session.user) return res.redirect('/jugar/');
+  return res.render('play', { page: 'play', pageTitle: `${res.locals.appName} - ${res.locals.t('Jugar')}` });
+});
+
+// Pase de un solo uso para que la página del juego entre con la cuenta de la
+// sesión (lib/play-ticket.js).  La cookie es SameSite=Lax: otro sitio no puede
+// pedirlo con la sesión del jugador.
+app.post('/play/ticket', authLimiter, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!playFiles || !req.session.user) return res.status(401).json({ error: 'no-session' });
+  try {
+    const result = await playTicket.issue(pool, req.session.user.id);
+    if (!result) return res.status(401).json({ error: 'no-account' });
+    return res.json(result);
+  } catch {
+    return res.status(500).json({ error: 'failed' });
+  }
 });
 
 app.get('/logout', (req, res) => {
@@ -1189,9 +1461,11 @@ app.get('/logout', (req, res) => {
 app.get('/account', requireUser, async (req, res) => {
   const [rows] = await pool.query('SELECT memb___id, memb_name, mail_addr, AccountLevel FROM MEMB_INFO WHERE memb___id = ? LIMIT 1', [req.session.user.id]);
   const [chars] = await pool.query(
-    'SELECT Name, cLevel, Class, MapNumber FROM `Character` WHERE AccountID = ? ORDER BY Name',
+    'SELECT Name, cLevel, Class, MapNumber, LevelUpPoint, Strength, Dexterity, Vitality, Energy FROM `Character` WHERE AccountID = ? ORDER BY Name',
     [req.session.user.id]
   );
+  const [warehouseRows] = await pool.query('SELECT pw FROM warehouse WHERE AccountID = ? LIMIT 1', [req.session.user.id]);
+  const securityMode = await accountSecurity.getMode(pool, req.session.user.id);
   const staff = await getStaffIndex();
   const characters = chars.map((row) => ({
     ...row,
@@ -1204,6 +1478,13 @@ app.get('/account', requireUser, async (req, res) => {
   const error = req.query.err ? { type: 'danger', text: decodeURIComponent(String(req.query.err)) } : null;
   res.render('account', {
     account: rows[0],
+    securityMode,
+    removalHoursLeft: hoursLeft(await accountSecurity.pendingRemoval(pool, req.session.user.id)),
+    backupCodes: securityMode ? await accountSecurity.backupCount(pool, req.session.user.id) : 0,
+    mailEnabled: mailer.configured(),
+    verifiedEmail: await emailCodes.verifiedEmail(pool, req.session.user.id),
+    pendingEmail: (await emailCodes.pending(pool, req.session.user.id, emailCodes.PURPOSE_EMAIL))?.email || '',
+    warehouseLocked: Number(warehouseRows[0]?.pw) > 0,
     characters,
     notice,
     error,
@@ -1229,19 +1510,281 @@ app.post('/account/password', requireUser, authLimiter, async (req, res) => {
   if (!turnstileOk) return fail('Captcha invalido. Intenta nuevamente.');
 
   const accountId = req.session.user.id;
-  const [rows] = await pool.query(
-    'SELECT memb___id FROM MEMB_INFO WHERE memb___id = ? AND memb__pwd = UNHEX(MD5(?)) LIMIT 1',
-    [accountId, current]
-  );
-  if (rows.length === 0) return fail('La contrasena actual es incorrecta.');
+  if (!(await checkAccountPassword(pool, accountId, current))) return fail('La contrasena actual es incorrecta.');
 
+  // Con secundaria, cambiar la contraseña también la pide.
+  const secondaryResult = await accountSecurity.check(pool, accountId, String(req.body.secondary || ''));
+  if (secondaryResult === 'locked') return fail('Demasiados intentos. Probá de nuevo en unos minutos.');
+  if (secondaryResult !== 'ok') return fail('La contraseña secundaria o el código es incorrecto.');
+
+  const storedPassword = await accountPassword.make(password, passwordColumnWide);
   const [result] = await pool.query(
-    'UPDATE MEMB_INFO SET memb__pwd = UNHEX(MD5(?)) WHERE memb___id = ? AND memb__pwd = UNHEX(MD5(?))',
-    [password, accountId, current]
+    `UPDATE MEMB_INFO SET memb__pwd = ${storedPassword.sql} WHERE memb___id = ?`,
+    [storedPassword.value, accountId]
   );
   if (!result || result.affectedRows === 0) return fail('No se pudo cambiar la contrasena.');
   return res.redirect(`/account?ok=${encodeURIComponent('Contrasena actualizada.')}`);
 });
+
+// --- Protección de la cuenta: contraseña secundaria o app autenticadora ----
+
+// Para cambiar la protección hacen falta la contraseña de la cuenta y, si ya
+// hay una secundaria, también esa.  Devuelve el mensaje de error o null.
+async function authorizeSecurityChange(req) {
+  const accountId = req.session.user.id;
+  if (!(await checkAccountPassword(pool, accountId, String(req.body.current || '')))) return 'La contrasena actual es incorrecta.';
+  const result = await accountSecurity.check(pool, accountId, String(req.body.existing || ''));
+  if (result === 'locked') return 'Demasiados intentos. Probá de nuevo en unos minutos.';
+  if (result !== 'ok') return 'La contraseña secundaria o el código es incorrecto.';
+  return null;
+}
+
+function groupSecret(secret) {
+  return String(secret).replace(/(.{4})/g, '$1 ').trim();
+}
+
+app.get('/account/security/app', requireUser, async (req, res) => {
+  // El secreto se guarda en la sesión hasta que se confirma con un código.
+  if (!req.session.totpSetup || req.query.new) req.session.totpSetup = { secret: accountSecurity.newSecret() };
+  const secret = req.session.totpSetup.secret;
+  const url = accountSecurity.otpauthUrl(req.session.user.id, secret, res.locals.appName);
+  res.render('security_app', {
+    error: req.query.err ? decodeURIComponent(String(req.query.err)) : null,
+    qr: accountSecurity.qrSvg(url),
+    secret: groupSecret(secret),
+    securityMode: await accountSecurity.getMode(pool, req.session.user.id),
+    page: 'account',
+    pageTitle: `${res.locals.appName} - ${res.locals.t('App autenticadora')}`
+  });
+});
+
+app.post('/account/security/app', requireUser, authLimiter, async (req, res) => {
+  const fail = (message) => res.redirect(`/account/security/app?err=${encodeURIComponent(message)}`);
+  const setup = req.session.totpSetup;
+  if (!setup) return res.redirect('/account/security/app');
+  const denied = await authorizeSecurityChange(req);
+  if (denied) return fail(denied);
+  if (!accountSecurity.verifyCode(setup.secret, String(req.body.code || ''), Math.floor(Date.now() / 1000))) {
+    return fail('Código incorrecto.');
+  }
+  await accountSecurity.setApp(pool, req.session.user.id, setup.secret, req.ip);
+  delete req.session.totpSetup;
+  return showNewBackupCodes(req, res, 'App autenticadora activada.');
+});
+
+app.post('/account/security/password', requireUser, authLimiter, async (req, res) => {
+  const fail = (message) => res.redirect(`/account?err=${encodeURIComponent(message)}`);
+  const secondary = String(req.body.secondary || '');
+  if (!accountSecurity.validSecondary(secondary) || secondary !== String(req.body.confirm || '')) {
+    return fail('La contraseña secundaria lleva de 4 a 10 caracteres, sin espacios ni comillas.');
+  }
+  const denied = await authorizeSecurityChange(req);
+  if (denied) return fail(denied);
+  await accountSecurity.setPassword(pool, req.session.user.id, secondary, req.ip);
+  return showNewBackupCodes(req, res, 'Contraseña secundaria guardada.');
+});
+
+app.post('/account/security/remove', requireUser, authLimiter, async (req, res) => {
+  const fail = (message) => res.redirect(`/account?err=${encodeURIComponent(message)}`);
+  const denied = await authorizeSecurityChange(req);
+  if (denied) return fail(denied);
+  await accountSecurity.clear(pool, req.session.user.id);
+  return res.redirect(`/account?ok=${encodeURIComponent('Protección quitada.')}`);
+});
+
+// --- Email de la cuenta ------------------------------------------------------
+//
+// Se verifica con un código que se manda a esa dirección.  Con el email
+// verificado, quitar la protección con un código de respaldo pide además un
+// código que llega ahí.
+
+async function sendEmailCode(res, to, code, purposeText) {
+  const t = res.locals.t;
+  await mailer.send({
+    to,
+    subject: `${res.locals.appName} - ${t('Código de verificación')}`,
+    text: `${t(purposeText)}\n\n${t('Tu código')}: ${code}\n\n${t('Vence en 10 minutos. Si no lo pediste, no hagas nada: sin el código no cambia nada en tu cuenta.')}\n`
+  });
+}
+
+app.post('/account/email', requireUser, authLimiter, async (req, res) => {
+  const fail = (message) => res.redirect(`/account?err=${encodeURIComponent(message)}`);
+  if (!mailer.configured()) return fail('El envío de mails no está configurado en este server.');
+  const email = String(req.body.email || '').trim();
+  if (!emailCodes.validEmail(email)) return fail('El email no es valido.');
+  const denied = await authorizeSecurityChange(req);
+  if (denied) return fail(denied);
+  const code = await emailCodes.issue(pool, req.session.user.id, emailCodes.PURPOSE_EMAIL, email);
+  if (!code) return fail('Esperá un minuto antes de pedir otro código.');
+  try {
+    await sendEmailCode(res, email, code, 'Usá este código para confirmar el email de tu cuenta.');
+  } catch (err) {
+    console.warn('[mail] No se pudo enviar:', err.message);
+    return fail('No se pudo enviar el mail. Probá de nuevo más tarde.');
+  }
+  return res.redirect(`/account?ok=${encodeURIComponent('Te mandamos un código al email. Escribilo para confirmarlo.')}`);
+});
+
+app.post('/account/email/verify', requireUser, authLimiter, async (req, res) => {
+  const done = await emailCodes.redeem(pool, req.session.user.id, emailCodes.PURPOSE_EMAIL, String(req.body.code || ''));
+  if (!done) return res.redirect(`/account?err=${encodeURIComponent('Código incorrecto o vencido.')}`);
+  await emailCodes.setVerified(pool, req.session.user.id, done.email);
+  return res.redirect(`/account?ok=${encodeURIComponent('Email confirmado.')}`);
+});
+
+app.post('/account/security/removal/cancel', requireUser, async (req, res) => {
+  await accountSecurity.cancelRemoval(pool, req.session.user.id);
+  return res.redirect(`/account?ok=${encodeURIComponent('Pedido cancelado: la protección sigue activa.')}`);
+});
+
+// Los pedidos vencidos se cumplen solos, aunque nadie entre a la web.
+setInterval(() => {
+  accountSecurity.applyDueRemovals(pool).catch((err) => console.warn('[security] No se pudieron cumplir los pedidos vencidos:', err.message));
+}, 60 * 1000).unref();
+
+// --- Perdí el teléfono (o me olvidé la secundaria) --------------------------
+//
+// Quita la protección de la cuenta con la contraseña y un código de respaldo.
+// Si la cuenta tiene el email verificado y hay mail, además con un código que
+// se manda ahí.  El código de respaldo se gasta recién al final.
+
+function recoverProtectionPage(res, values) {
+  return res.render('recover_protection', {
+    error: null, step: 'start', sentTo: '', hoursLeft: null, waitHours: accountSecurity.removalHours(), page: 'login',
+    pageTitle: `${res.locals.appName} - ${res.locals.t('Perdí el teléfono')}`,
+    ...values
+  });
+}
+
+app.get('/recover/protection', (req, res) => {
+  delete req.session.pendingUnlock;
+  return recoverProtectionPage(res, {});
+});
+
+function hoursLeft(seconds) {
+  return seconds === null ? null : Math.max(1, Math.ceil(seconds / 3600));
+}
+
+async function finishUnlock(req, res, accountId, backup, viaEmail) {
+  // Otro pedido pudo gastar el código de respaldo mientras tanto.
+  if ((await accountSecurity.useBackup(pool, accountId, backup)) !== 'ok') {
+    return recoverProtectionPage(res, { error: 'No se pudo quitar la protección: revisá los datos.' });
+  }
+  delete req.session.pendingUnlock;
+  // Sin el código del mail no se quita en el momento: queda pedido y vence.
+  if (!viaEmail && accountSecurity.removalHours() > 0) {
+    await accountSecurity.requestRemoval(pool, accountId);
+    return recoverProtectionPage(res, { step: 'wait', hoursLeft: hoursLeft(await accountSecurity.pendingRemoval(pool, accountId)) });
+  }
+  await accountSecurity.clear(pool, accountId);
+  return res.render('login', { error: null, notice: 'Protección quitada. Ingresá y activá una nueva.', page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
+}
+
+app.post('/recover/protection', authLimiter, async (req, res) => {
+  const account = String(req.body.account || '');
+  const backup = String(req.body.backup || '');
+  const fail = (error) => recoverProtectionPage(res, { error });
+  if (!/^[a-zA-Z0-9]{1,10}$/.test(account) || !req.body.password || !backup) return fail('Completa todos los campos.');
+  if (!(await verifyTurnstile(req.body['cf-turnstile-response'], req.ip))) return fail('Captcha invalido. Intenta nuevamente.');
+
+  // La misma respuesta para cualquier dato equivocado.
+  const generic = 'No se pudo quitar la protección: revisá los datos.';
+  const accountId = await checkAccountPassword(pool, account, String(req.body.password));
+  if (!accountId) return fail(generic);
+  if ((await accountSecurity.getMode(pool, accountId)) === accountSecurity.MODE_NONE) return fail(generic);
+  const result = await accountSecurity.hasBackup(pool, accountId, backup);
+  if (result === 'locked') return fail('Demasiados intentos. Probá de nuevo en unos minutos.');
+  if (result !== 'ok') return fail(generic);
+
+  const email = mailer.configured() ? await emailCodes.verifiedEmail(pool, accountId) : '';
+  if (!email) {
+    // Con un pedido en curso no hace falta gastar otro código de respaldo.
+    const waiting = await accountSecurity.pendingRemoval(pool, accountId);
+    if (waiting !== null) return recoverProtectionPage(res, { step: 'wait', hoursLeft: hoursLeft(waiting) });
+    return finishUnlock(req, res, accountId, backup, false);
+  }
+
+  const code = await emailCodes.issue(pool, accountId, emailCodes.PURPOSE_UNLOCK, email);
+  if (code) {
+    try {
+      await sendEmailCode(res, email, code, 'Alguien pidió quitar la protección de tu cuenta con un código de respaldo. Usá este código para confirmarlo.');
+    } catch (err) {
+      console.warn('[mail] No se pudo enviar:', err.message);
+      return fail('No se pudo enviar el mail. Probá de nuevo más tarde.');
+    }
+  }
+  req.session.pendingUnlock = { id: accountId, backup, at: Date.now() };
+  return recoverProtectionPage(res, { step: 'code', sentTo: emailCodes.maskEmail(email) });
+});
+
+app.post('/recover/protection/code', authLimiter, async (req, res) => {
+  const pending = req.session.pendingUnlock;
+  if (!pending || Date.now() - Number(pending.at || 0) > emailCodes.TTL_MS) {
+    delete req.session.pendingUnlock;
+    return res.redirect('/recover/protection');
+  }
+  const done = await emailCodes.redeem(pool, pending.id, emailCodes.PURPOSE_UNLOCK, String(req.body.code || ''));
+  if (!done) {
+    const email = await emailCodes.verifiedEmail(pool, pending.id);
+    return recoverProtectionPage(res, { step: 'code', sentTo: emailCodes.maskEmail(email), error: 'Código incorrecto o vencido.' });
+  }
+  return finishUnlock(req, res, pending.id, pending.backup, true);
+});
+
+// Los códigos de respaldo se muestran una sola vez: quedan en la sesión hasta
+// que se abre la página que los enseña.
+async function showNewBackupCodes(req, res, notice) {
+  req.session.backupCodes = { codes: await accountSecurity.newBackupCodes(pool, req.session.user.id), notice };
+  return res.redirect('/account/security/codes');
+}
+
+app.get('/account/security/codes', requireUser, (req, res) => {
+  const shown = req.session.backupCodes;
+  if (!shown) return res.redirect('/account');
+  delete req.session.backupCodes;
+  res.setHeader('Cache-Control', 'no-store');
+  return res.render('security_codes', {
+    codes: shown.codes,
+    notice: shown.notice || null,
+    page: 'account',
+    pageTitle: `${res.locals.appName} - ${res.locals.t('Códigos de respaldo')}`
+  });
+});
+
+app.post('/account/security/codes', requireUser, authLimiter, async (req, res) => {
+  const fail = (message) => res.redirect(`/account?err=${encodeURIComponent(message)}`);
+  if ((await accountSecurity.getMode(pool, req.session.user.id)) === accountSecurity.MODE_NONE) return fail('La cuenta no tiene protección.');
+  const denied = await authorizeSecurityChange(req);
+  if (denied) return fail(denied);
+  return showNewBackupCodes(req, res, 'Códigos de respaldo nuevos. Los anteriores ya no sirven.');
+});
+
+// Quita la clave del baúl (la de 4 dígitos que se pone dentro del juego), para
+// quien se la olvidó.  Pide lo mismo que cambiar la protección.
+app.post('/account/warehouse/unlock', requireUser, authLimiter, async (req, res) => {
+  const fail = (message) => res.redirect(`/account?err=${encodeURIComponent(message)}`);
+  const accountId = req.session.user.id;
+  if (!(await ensureAccountOffline(accountId))) return fail('La cuenta esta en linea. Desconectate para continuar.');
+  const denied = await authorizeSecurityChange(req);
+  if (denied) return fail(denied);
+  await pool.query('UPDATE warehouse SET pw = 0 WHERE AccountID = ?', [accountId]);
+  return res.redirect(`/account?ok=${encodeURIComponent('Baúl desbloqueado.')}`);
+});
+
+// La base de cada clase, del archivo del server.  Se relee cada minuto.
+let classBaseCache = { at: 0, table: null };
+async function classBaseTable() {
+  if (Date.now() - classBaseCache.at < 60 * 1000) return classBaseCache.table;
+  let table = null;
+  try {
+    const parsed = characterStats.parseClassInfo(await readEditorFile('Data/Character/DefaultClassInfo.txt'));
+    if (Object.keys(parsed).length > 0) table = parsed;
+  } catch {
+    // Sin el editor se usa la base del 0.97.
+  }
+  classBaseCache = { at: Date.now(), table };
+  return table;
+}
 
 async function ensureAccountOffline(accountId) {
   const [rows] = await pool.query(
@@ -1344,10 +1887,42 @@ app.post('/account/character/:name/move-home', requireUser, async (req, res) => 
   return res.redirect(`/account?ok=Personaje ${encodeURIComponent(charName)} movido a zona segura. Cooldown: ${ACTION_COOLDOWN_MINUTES} min.`);
 });
 
+app.post('/account/character/:name/reset-stats', requireUser, async (req, res) => {
+  const accountId = req.session.user.id;
+  const charName = String(req.params.name || '');
+  const fail = (message) => res.redirect(`/account?err=${encodeURIComponent(message)}`);
+  if (!(await ensureAccountOffline(accountId))) return fail('La cuenta esta en linea. Desconectate para continuar.');
+
+  const [rows] = await pool.query(
+    'SELECT Name, Class, LevelUpPoint, Strength, Dexterity, Vitality, Energy FROM `Character` WHERE AccountID = ? AND Name = ? LIMIT 1',
+    [accountId, charName]
+  );
+  if (rows.length === 0) return fail('Personaje no encontrado.');
+
+  const result = characterStats.redistribute(rows[0], await classBaseTable());
+  if (!result) return fail('No se pudo redistribuir: clase desconocida.');
+  if (result.returned === 0) return fail('Ese personaje no tiene puntos repartidos.');
+
+  const cd = await checkCooldown(accountId, charName, 'reset_stats');
+  if (!cd.ok) return fail(formatCooldown(cd.remainingSeconds));
+
+  // El WHERE repite los valores leídos: si el personaje cambió entre la
+  // lectura y la escritura no se pisa nada.
+  const [update] = await pool.query(
+    `UPDATE \`Character\` SET Strength = ?, Dexterity = ?, Vitality = ?, Energy = ?, LevelUpPoint = ?
+     WHERE AccountID = ? AND Name = ? AND Strength = ? AND Dexterity = ? AND Vitality = ? AND Energy = ? AND LevelUpPoint = ?`,
+    [result.strength, result.dexterity, result.vitality, result.energy, result.points,
+      accountId, charName, rows[0].Strength, rows[0].Dexterity, rows[0].Vitality, rows[0].Energy, rows[0].LevelUpPoint]
+  );
+  if (!update || update.affectedRows === 0) return fail('No se pudieron redistribuir los puntos. Intenta de nuevo.');
+  await touchCooldown(accountId, charName, 'reset_stats');
+  return res.redirect(`/account?ok=${encodeURIComponent(`Puntos de ${charName} redistribuidos: ${result.returned} puntos libres para repartir.`)}`);
+});
+
 app.get('/rankings', async (req, res) => {
   const type = String(req.query.type || 'level').toLowerCase();
   let classFilter = String(req.query.class || '');
-  const validTypes = new Set(['level', 'resets', 'gr', 'class', 'guilds']);
+  const validTypes = new Set(['level', 'resets', 'gr', 'class', 'duels', 'guilds']);
   const selectedType = validTypes.has(type) ? type : 'level';
 
   const classOptions = [
@@ -1393,6 +1968,54 @@ app.get('/rankings', async (req, res) => {
         staff: lookupStaff(staff, row.GuildMaster)
       };
     });
+    return res.render('rankings', {
+      type: selectedType,
+      classFilter,
+      classOptions,
+      rows: viewRows,
+      staffRoster,
+      geoEnabled,
+      page: 'rankings',
+      pageTitle: `${res.locals.appName} - ${res.locals.t('Rankings')}`
+    });
+  }
+
+  if (selectedType === 'duels') {
+    // La tabla la crea el DataServer: si todavía no corrió, no hay ranking.
+    // Su colación puede no ser la de Character: los nombres se comparan en binario.
+    let rows = [];
+    try {
+      [rows] = await pool.query(
+        `SELECT r.Name, r.Score, r.Wins, r.Losses, c.Class,
+                COALESCE(ms.ConnectStat, 0) AS ConnectStat,
+                ac.GameIDC,
+                ms.IP,
+                wp.ip AS SiteIP
+         FROM RankingDuel r
+         JOIN \`Character\` c ON BINARY c.Name = BINARY r.Name
+         LEFT JOIN MEMB_STAT ms ON ms.memb___id = c.AccountID
+         LEFT JOIN web_public_ip wp ON wp.account_id = c.AccountID
+         LEFT JOIN AccountCharacter ac ON ac.Id = c.AccountID
+         ORDER BY r.Score DESC, r.Wins DESC, r.Losses ASC, r.Name ASC
+         LIMIT ${Math.min(200, 100 + staff.names.length)}`
+      );
+    } catch (err) {
+      if (err.code !== 'ER_NO_SUCH_TABLE') console.warn('[rankings] No se pudo leer el ranking de duelos:', err.message);
+    }
+    const viewRows = rows.map((row) => {
+      const country = countryFor(row.IP, row.SiteIP);
+      return {
+        ...row,
+        ClassName: getClassName(row.Class),
+        ClassIcon: getClassIcon(row.Class),
+        isOnline: isCharacterPlaying(row.ConnectStat, row.GameIDC, row.Name),
+        countryCode: country.countryCode,
+        countryName: country.countryName,
+        countryFlag: country.flagUrl,
+        isCountryUnknown: country.isUnknown,
+        staff: lookupStaff(staff, row.Name)
+      };
+    }).filter((row) => !row.staff).slice(0, 100);
     return res.render('rankings', {
       type: selectedType,
       classFilter,
@@ -1471,7 +2094,7 @@ app.get('/rankings', async (req, res) => {
 
 app.get('/download', (req, res) => {
   const downloads = loadDownloadsConfig();
-  res.render('download', { page: 'download', pageTitle: 'MuLinux - Descargas', downloads });
+  res.render('download', { page: 'download', pageTitle: `${res.locals.appName} - ${res.locals.t('Descargas')}`, downloads });
 });
 
 app.get('/news', async (req, res) => {
@@ -1480,13 +2103,13 @@ app.get('/news', async (req, res) => {
     ...row,
     excerpt: makeExcerpt(row.body)
   }));
-  res.render('news', { news, page: 'news', pageTitle: 'MuLinux - Noticias' });
+  res.render('news', { news, page: 'news', pageTitle: `${res.locals.appName} - ${res.locals.t('Noticias')}` });
 });
 
 app.get('/news/:id', async (req, res) => {
   const [rows] = await pool.query('SELECT id, title, body, body_is_html, hide_title, created_at FROM web_news WHERE published = 1 AND id = ? LIMIT 1', [req.params.id]);
   if (rows.length === 0) return res.redirect('/news');
-  res.render('news_detail', { item: rows[0], page: 'news', pageTitle: `MuLinux - ${rows[0].title}` });
+  res.render('news_detail', { item: rows[0], page: 'news', pageTitle: `${res.locals.appName} - ${rows[0].title}` });
 });
 
 app.get('/admin/login', (req, res) => {
@@ -1673,8 +2296,91 @@ app.get('/admin/accounts', requireAdmin, requireAdminPasswordChange, async (req,
   });
 });
 
+// MU-Guard (paso 5b): avisos y bans que escribe mu-guard.  Levantar un ban
+// de cuenta también le saca el bloqueo a la cuenta (lo puso mu-guard).
+app.get('/admin/mu-guard', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  const filters = muGuard.searchFilters(req.query.q);
+  const notice = req.query.ok ? { type: 'success', text: decodeURIComponent(String(req.query.ok)) } : null;
+  const error = req.query.err ? { type: 'danger', text: decodeURIComponent(String(req.query.err)) } : null;
+  const when = (value) => formatSourceWhen(value, res.locals.locale);
+  try {
+    const [bans] = await pool.query(
+      `SELECT id, created_at, kind, value, reason, expires_at, lifted FROM MuGuardBan ${filters.bans.sql}
+       ORDER BY lifted ASC, created_at DESC LIMIT ${muGuard.LIMIT}`,
+      filters.bans.params
+    );
+    const [warnings] = await pool.query(
+      `SELECT id, created_at, code, detail, account, character_name, machine, ip, build, number, voided
+       FROM MuGuardWarning ${filters.warnings.sql} ORDER BY created_at DESC, id DESC LIMIT ${muGuard.LIMIT}`,
+      filters.warnings.params
+    );
+    const now = new Date();
+    res.render('admin_mu_guard', {
+      q: filters.q,
+      notice,
+      error,
+      missing: false,
+      bans: bans.map((row) => ({
+        ...row,
+        status: muGuard.banStatus(row, now),
+        createdLabel: when(row.created_at),
+        expiresLabel: row.expires_at ? when(row.expires_at) : ''
+      })),
+      warnings: warnings.map((row) => ({ ...row, createdLabel: when(row.created_at) }))
+    });
+  } catch (err) {
+    if (!muGuard.isMissingTable(err)) throw err;
+    res.render('admin_mu_guard', { q: filters.q, notice, error, missing: true, bans: [], warnings: [] });
+  }
+});
+
+app.post('/admin/mu-guard/bans/:id/lift', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  const back = `/admin/mu-guard${req.body.q ? `?q=${encodeURIComponent(String(req.body.q))}&` : '?'}`;
+  if (!Number.isInteger(id) || id <= 0) return res.redirect(`${back}err=${encodeURIComponent('Ban inválido.')}`);
+  const [rows] = await pool.query('SELECT kind, value, lifted FROM MuGuardBan WHERE id = ? LIMIT 1', [id]);
+  if (rows.length === 0) return res.redirect(`${back}err=${encodeURIComponent('Ban no encontrado.')}`);
+  await pool.query('UPDATE MuGuardBan SET lifted = 1 WHERE id = ?', [id]);
+  if (rows[0].kind === 'account') {
+    await pool.query("UPDATE MEMB_INFO SET bloc_code = '0', Bloc_Expire = '1900-01-01 00:00:00' WHERE memb___id = ? AND bloc_code = '1'", [rows[0].value]);
+  }
+  return res.redirect(`${back}ok=${encodeURIComponent('Ban levantado. MU-Guard lo deja de aplicar en menos de 30 segundos.')}`);
+});
+
+app.post('/admin/mu-guard/warnings/:id/void', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  const back = `/admin/mu-guard${req.body.q ? `?q=${encodeURIComponent(String(req.body.q))}&` : '?'}`;
+  if (!Number.isInteger(id) || id <= 0) return res.redirect(`${back}err=${encodeURIComponent('Aviso inválido.')}`);
+  const voided = req.body.voided === '0' ? 0 : 1;
+  await pool.query('UPDATE MuGuardWarning SET voided = ? WHERE id = ?', [voided, id]);
+  return res.redirect(`${back}ok=${encodeURIComponent(voided ? 'Aviso anulado: ya no cuenta.' : 'Aviso restaurado.')}`);
+});
+
 app.get('/admin/server-editor', requireAdmin, requireAdminPasswordChange, (req, res) => {
   res.render('admin_server_editor');
+});
+
+// Logs del server en vivo y consola de recarga (editor: /api/logs).
+app.get('/admin/server-editor/logs', requireAdmin, requireAdminPasswordChange, (req, res) => {
+  res.render('admin_logs', { title: 'Logs del server' });
+});
+
+app.get('/admin/server-editor/api/logs', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  try {
+    return res.json(await editorRequest('GET', '/api/logs'));
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+app.get('/admin/server-editor/api/logs/read', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  try {
+    const params = new URLSearchParams({ file: String(req.query.file || '') });
+    if (req.query.offset !== undefined) params.set('offset', String(req.query.offset));
+    return res.json(await editorRequest('GET', `/api/logs/read?${params}`));
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
 });
 
 app.get('/admin/server-editor/shops', requireAdmin, requireAdminPasswordChange, (req, res) => {
@@ -1697,12 +2403,24 @@ app.get('/admin/server-editor/mapmanager', requireAdmin, requireAdminPasswordCha
   res.render('admin_mapmanager_editor');
 });
 
+app.get('/admin/server-editor/map-folders', requireAdmin, requireAdminPasswordChange, (req, res) => {
+  res.render('admin_map_folder_editor');
+});
+
 app.get('/admin/server-editor/gms', requireAdmin, requireAdminPasswordChange, (req, res) => {
   res.render('admin_gm_editor');
 });
 
 app.get('/admin/server-editor/notices', requireAdmin, requireAdminPasswordChange, (req, res) => {
   res.render('admin_notice_editor');
+});
+
+app.get('/admin/server-editor/texts', requireAdmin, requireAdminPasswordChange, (req, res) => {
+  res.render('admin_texts_editor');
+});
+
+app.get('/admin/server-editor/customitems', requireAdmin, requireAdminPasswordChange, (req, res) => {
+  res.render('admin_custom_items_editor');
 });
 
 app.get('/admin/server-editor/blacklist', requireAdmin, requireAdminPasswordChange, (req, res) => {
@@ -1719,6 +2437,325 @@ app.get('/admin/server-editor/commands', requireAdmin, requireAdminPasswordChang
 
 app.get('/admin/server-editor/skills', requireAdmin, requireAdminPasswordChange, (req, res) => {
   res.render('admin_config_editor', { title: 'CFG skills', kind: 'skill', reload: 'skill' });
+});
+
+// Invocaciones de la elfa: monstruo de cada nivel del orbe y escalado
+// (GameServerInfo - Skill.dat, ver lib/summons.js).
+const SUMMON_SKILL_DAT = 'GameServer/Data/GameServerInfo - Skill.dat';
+
+app.get('/admin/server-editor/summons', requireAdmin, requireAdminPasswordChange, (req, res) => {
+  res.render('admin_summon_editor');
+});
+
+app.get('/admin/server-editor/api/summons', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const [skill, monsters] = await Promise.all([
+      readEditorFile(SUMMON_SKILL_DAT),
+      readEditorFile('Data/Monster/Monster.txt')
+    ]);
+    return res.json({ ...summonsLib.parse(skill), monsters: summonsLib.parseMonsters(monsters) });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/summons', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const [skill, monsters] = await Promise.all([
+      readEditorFile(SUMMON_SKILL_DAT),
+      readEditorFile('Data/Monster/Monster.txt')
+    ]);
+    const ids = new Set(summonsLib.parseMonsters(monsters).map((m) => m.id));
+    const state = summonsLib.validate(req.body, ids);
+    const data = await editorRequest('POST', '/api/file', { path: SUMMON_SKILL_DAT, content: summonsLib.apply(skill, state) });
+    return res.json({ ok: true, backups: data.backups || [] });
+  } catch (err) {
+    const status = err instanceof summonsLib.SummonError ? 400 : (err.status || 502);
+    return res.status(status).json({ error: err.message });
+  }
+});
+
+// Versión y parches del launcher (lib/launcher-panel.js): qué base baja el
+// launcher, launcher.json y las carpetas de Data/Patches.  Publicar lo hace
+// `mu-patch watch` en el server; acá sólo se arman los archivos.
+const UPDATES_ENABLED = process.env.MU_UPDATE_ENABLED === '1';
+const DEFAULT_RELEASE_SOURCE = process.env.MU_LAUNCHER_BASE_SOURCE || 'EmanuelCatania/Mu-Linux';
+const releaseCache = new Map();
+
+async function readEditorFileOptional(rel) {
+  try {
+    return await readEditorFile(rel);
+  } catch {
+    return '';
+  }
+}
+
+async function editorRaw(method, endpoint, init = {}) {
+  if (!editorEnabled) {
+    const error = new Error('Editor disabled');
+    error.status = 503;
+    throw error;
+  }
+  const response = await fetch(`${EDITOR_API_URL}${endpoint}`, { method, ...init });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || 'Editor API error');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+app.get('/admin/server-editor/version-patches', requireAdmin, requireAdminPasswordChange, (req, res) => {
+  res.render('admin_version_patches', { updatesEnabled: UPDATES_ENABLED });
+});
+
+app.get('/admin/server-editor/api/version-patches', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const [configText, statusText, manifestText, announceText, startup, patches] = await Promise.all([
+      readEditorFileOptional(launcherPanel.CONFIG_PATH),
+      readEditorFileOptional(`${launcherPanel.PUBLISHED}/status.json`),
+      readEditorFileOptional(`${launcherPanel.PUBLISHED}/manifest.json`),
+      readEditorFileOptional(`${launcherPanel.PUBLISHED}/launcher.json`),
+      readEditorFileOptional(launcherPanel.STARTUP_DAT),
+      editorRaw('GET', '/api/patches')
+    ]);
+    const config = launcherPanel.parseJson(configText);
+    const status = launcherPanel.parseJson(statusText);
+    const manifest = launcherPanel.parseJson(manifestText);
+    const announce = launcherPanel.parseJson(announceText);
+    return res.json({
+      updatesEnabled: UPDATES_ENABLED,
+      config: config || {},
+      status,
+      manifest: manifest ? {
+        version: manifest.version || '',
+        sequence: manifest.sequence || 0,
+        requires: manifest.requires || {},
+        files: Array.isArray(manifest.files) ? manifest.files.length : 0
+      } : null,
+      announce,
+      serverVersion: launcherPanel.parseServerVersion(startup),
+      patches,
+      checks: launcherPanel.buildChecks({ updatesEnabled: UPDATES_ENABLED, config, configText, status, manifest, announce })
+    });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/version-patches/config', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const config = launcherPanel.buildConfig(req.body);
+    await editorRequest('POST', '/api/file', { path: launcherPanel.CONFIG_PATH, content: launcherPanel.serializeConfig(config) });
+    return res.json({ ok: true, config });
+  } catch (err) {
+    const status = err instanceof launcherPanel.LauncherPanelError ? 400 : (err.status || 502);
+    return res.status(status).json({ error: err.message });
+  }
+});
+
+// Las versiones publicadas del cliente (Releases de GitHub), para el selector.
+app.get('/admin/server-editor/api/version-patches/releases', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  const source = String(req.query.source || DEFAULT_RELEASE_SOURCE).trim();
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(source)) {
+    return res.json({ source, releases: [] });
+  }
+  const cached = releaseCache.get(source);
+  if (cached && Date.now() - cached.time < 10 * 60 * 1000) {
+    return res.json({ source, releases: cached.releases });
+  }
+  try {
+    const response = await fetch(`https://api.github.com/repos/${source}/releases?per_page=30`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'mu-linux-panel' },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error(`GitHub respondió ${response.status}`);
+    const releases = launcherPanel.summarizeReleases(await response.json());
+    releaseCache.set(source, { time: Date.now(), releases });
+    return res.json({ source, releases });
+  } catch (err) {
+    return res.json({ source, releases: [], error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/version-patches/new', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  try {
+    return res.json(await editorRaw('POST', '/api/patches/new', {
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    }));
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/version-patches/delete', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  try {
+    const { folder, path: file } = req.body || {};
+    return res.json(await editorRaw('POST', '/api/patches/delete', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folder, path: file || undefined })
+    }));
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+// Subida de un archivo: el cuerpo pasa tal cual al editor, sin cargarlo en
+// memoria (un main.exe pesa decenas de MB).
+app.put('/admin/server-editor/api/version-patches/file', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  try {
+    const query = new URLSearchParams({ folder: String(req.query.folder || ''), path: String(req.query.path || '') });
+    const headers = { 'Content-Type': 'application/octet-stream' };
+    if (req.headers['content-length']) headers['Content-Length'] = req.headers['content-length'];
+    return res.json(await editorRaw('PUT', `/api/patches/file?${query}`, { headers, body: req, duplex: 'half' }));
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+// Un zip, rar, 7z o tar: el editor lo descomprime dentro de la carpeta del parche.
+app.put('/admin/server-editor/api/version-patches/archive', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  try {
+    const query = new URLSearchParams({
+      folder: String(req.query.folder || ''),
+      name: String(req.query.name || ''),
+      dest: String(req.query.dest || '')
+    });
+    const headers = { 'Content-Type': 'application/octet-stream' };
+    if (req.headers['content-length']) headers['Content-Length'] = req.headers['content-length'];
+    return res.json(await editorRaw('PUT', `/api/patches/archive?${query}`, { headers, body: req, duplex: 'half' }));
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+// Recetas del Chaos agregadas (Data/ChaosMix/Recipes.toml, ver
+// lib/chaos-recipes.js). Sin el archivo no hay recetas: se crea al guardar.
+async function readChaosRecipes() {
+  const dir = chaosRecipes.RECIPES_FILE.split('/').slice(0, -1).join('/');
+  const name = chaosRecipes.RECIPES_FILE.split('/').pop();
+  const entries = (await listEditorDir(dir)) || [];
+  if (!entries.some((e) => e.type === 'file' && e.name === name)) return '';
+  return readEditorFile(chaosRecipes.RECIPES_FILE);
+}
+
+// Los NPC de mezclas (Data/ChaosMix/Npcs.toml): sólo para elegir el `npc` de
+// una receta y revisarlo al guardar.  Sin el archivo sólo está el Chaos Goblin.
+async function readChaosStations() {
+  const dir = chaosRecipes.STATIONS_FILE.split('/').slice(0, -1).join('/');
+  const name = chaosRecipes.STATIONS_FILE.split('/').pop();
+  const entries = (await listEditorDir(dir)) || [];
+  if (!entries.some((e) => e.type === 'file' && e.name === name)) return [];
+  return chaosRecipes.parseStations(await readEditorFile(chaosRecipes.STATIONS_FILE));
+}
+
+app.get('/admin/server-editor/chaos-recipes', requireAdmin, requireAdminPasswordChange, (req, res) => {
+  res.render('admin_chaos_recipes_editor');
+});
+
+app.get('/admin/server-editor/api/chaos-recipes', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const [content, items, stations] = await Promise.all([readChaosRecipes(), readItemList(), readChaosStations()]);
+    const { recipes } = chaosRecipes.parse(content);
+    return res.json({
+      recipes,
+      stations: [{ index: chaosRecipes.GOBLIN_NPC, name: 'Chaos Goblin' }, ...stations],
+      items: items.map((item) => ({ section: item.key[0], index: item.key[1], name: item.name })),
+      limits: {
+        firstId: chaosRecipes.FIRST_ID,
+        lastId: chaosRecipes.LAST_ID,
+        textBytes: chaosRecipes.TEXT_BYTES,
+        helpLines: chaosRecipes.HELP_LINES,
+        maxIngredients: chaosRecipes.MAX_INGREDIENTS
+      }
+    });
+  } catch (err) {
+    const status = err instanceof chaosRecipes.RecipeError ? 422 : (err.status || 502);
+    return res.status(status).json({ error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/chaos-recipes', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const recipes = chaosRecipes.validate(req.body);
+    chaosRecipes.checkNpcs(recipes, await readChaosStations());
+    const current = await readChaosRecipes();
+    // Si el archivo actual no se puede leer, se conserva igual su encabezado.
+    let header = chaosRecipes.DEFAULT_HEADER;
+    try {
+      header = chaosRecipes.parse(current).header;
+    } catch {
+      header = chaosRecipes.DEFAULT_HEADER;
+    }
+    const content = chaosRecipes.build(recipes, header);
+    const data = await editorRequest('POST', '/api/file', { path: chaosRecipes.RECIPES_FILE, content });
+    return res.json({ ok: true, backups: data.backups || [] });
+  } catch (err) {
+    const status = err instanceof chaosRecipes.RecipeError ? 400 : (err.status || 502);
+    return res.status(status).json({ error: err.message });
+  }
+});
+
+// Skins y códigos (Data/Skins/Skins.toml, ver lib/skins.js).  Sin el archivo
+// no hay skins: se crea al guardar.  Los archivos de cada skin van por parches.
+app.get('/admin/server-editor/skins', requireAdmin, requireAdminPasswordChange, (req, res) => {
+  res.render('admin_skins_editor');
+});
+
+app.get('/admin/server-editor/api/skins', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const { skins, codes } = skinsLib.parse(await readEditorFileOptional(skinsLib.SKINS_FILE));
+    return res.json({ skins, codes, kinds: skinsLib.KINDS, classes: skinsLib.CLASSES, keyMax: skinsLib.KEY_MAX });
+  } catch (err) {
+    const status = err instanceof skinsLib.SkinError ? 422 : (err.status || 502);
+    return res.status(status).json({ error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/skins', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const data = skinsLib.validate(req.body);
+    // Si el archivo actual no se puede leer, se conserva igual su encabezado.
+    let header = skinsLib.DEFAULT_HEADER;
+    try {
+      header = skinsLib.parse(await readEditorFileOptional(skinsLib.SKINS_FILE)).header;
+    } catch {
+      header = skinsLib.DEFAULT_HEADER;
+    }
+    const saved = await editorRequest('POST', '/api/file', { path: skinsLib.SKINS_FILE, content: skinsLib.build(data, header) });
+    // El server las vuelve a leer en unos segundos, sin reiniciar.
+    await editorRequest('POST', '/api/reload', { target: 'skins' });
+    return res.json({ ok: true, backups: saved.backups || [] });
+  } catch (err) {
+    const status = err instanceof skinsLib.SkinError ? 400 : (err.status || 502);
+    return res.status(status).json({ error: err.message });
+  }
 });
 
 app.get('/admin/server-editor/events', requireAdmin, requireAdminPasswordChange, (req, res) => {
@@ -1956,8 +2993,7 @@ app.get('/admin/server-editor/api/map-defs', requireAdmin, requireAdminPasswordC
     return res.status(503).json({ error: 'Editor disabled' });
   }
   try {
-    const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent('Data/MapManager.txt')}`);
-    const maps = parseMapManager(data.content || '');
+    const maps = parseMapManager((await readMapManager()).content);
     return res.json({ maps });
   } catch (err) {
     return res.status(err.status || 502).json({ error: err.message });
@@ -1977,15 +3013,353 @@ app.get('/admin/server-editor/api/monster-defs', requireAdmin, requireAdminPassw
   }
 });
 
+// Spawns: el GameServer usa los TOML por mapa si hay alguno (Data/Maps/NN-Nombre
+// o el de las invasiones) y si no, MonsterSetBase.txt. El editor siempre recibe
+// y manda el texto del .txt; con los TOML el panel convierte en los dos sentidos.
+const MONSTER_SET_TXT = 'Data/Monster/MonsterSetBase.txt';
+
+async function listEditorDir(rel) {
+  try {
+    const data = await editorRequest('GET', `/api/list?path=${encodeURIComponent(rel)}`);
+    return Array.isArray(data.entries) ? data.entries : [];
+  } catch (err) {
+    return null; // la carpeta no existe
+  }
+}
+
+// Qué archivos TOML usa el GameServer hoy, con el mismo criterio que él.
+async function findSpawnTomlFiles() {
+  const files = [];
+  const folders = new Map();
+  for (const entry of (await listEditorDir(spawns.MAPS_DIR)) || []) {
+    const map = spawns.folderMap(entry.name);
+    if (entry.type !== 'dir' || map < 0) continue;
+    const inside = (await listEditorDir(`${spawns.MAPS_DIR}/${entry.name}`)) || [];
+    if (!inside.some((f) => f.type === 'file' && f.name === 'Spawns.toml')) continue;
+    if (folders.has(map)) {
+      throw new spawns.SpawnError(`Dos carpetas para el mapa ${map}: '${folders.get(map)}' y '${entry.name}'`);
+    }
+    folders.set(map, entry.name);
+    files.push({ path: `${spawns.MAPS_DIR}/${entry.name}/Spawns.toml`, map });
+  }
+  const invasionsDir = spawns.INVASIONS_FILE.slice(0, spawns.INVASIONS_FILE.lastIndexOf('/'));
+  const invasions = (await listEditorDir(invasionsDir)) || [];
+  if (invasions.some((f) => f.type === 'file' && f.name === 'Spawns.toml')) {
+    files.push({ path: spawns.INVASIONS_FILE, map: null });
+  }
+  return { files, folders };
+}
+
+async function readEditorFile(rel) {
+  const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent(rel)}`);
+  return data.content || '';
+}
+
+// Reglas de los mapas: el GameServer usa los Data/Maps/NN-Nombre/Map.toml si hay
+// alguno y si no, MapManager.txt. El editor siempre recibe y manda el texto del
+// .txt; con los TOML el panel convierte en los dos sentidos.
+const MAP_MANAGER_TXT = 'Data/MapManager.txt';
+
+// Todas las carpetas de mapa por número (tengan lo que tengan) y los Map.toml
+// que hay, con el mismo criterio que el GameServer.
+async function findMapTomlFiles() {
+  const folders = new Map();
+  const files = [];
+  for (const entry of (await listEditorDir(spawns.MAPS_DIR)) || []) {
+    const map = spawns.folderMap(entry.name);
+    if (entry.type !== 'dir' || map < 0) continue;
+    const inside = (await listEditorDir(`${spawns.MAPS_DIR}/${entry.name}`)) || [];
+    if (inside.some((f) => f.type === 'file' && f.name === mapsLib.MAP_FILE)) {
+      if (files.some((f) => f.map === map)) {
+        throw new mapsLib.MapError(`Dos carpetas para el mapa ${map}: '${folders.get(map)}' y '${entry.name}'`);
+      }
+      files.push({ path: `${spawns.MAPS_DIR}/${entry.name}/${mapsLib.MAP_FILE}`, map });
+      folders.set(map, entry.name);
+    } else if (!folders.has(map)) {
+      folders.set(map, entry.name);
+    }
+  }
+  return { files, folders };
+}
+
+// { format: 'txt' | 'toml', content } con el texto de MapManager.txt.
+async function readMapManager() {
+  const { files } = await findMapTomlFiles();
+  if (!files.length) {
+    return { format: 'txt', content: await readEditorFile(MAP_MANAGER_TXT) };
+  }
+  const loaded = await Promise.all(files.map(async (f) => ({ ...f, content: await readEditorFile(f.path) })));
+  return { format: 'toml', files: files.map((f) => f.path), content: mapsLib.buildLegacy(mapsLib.parseToml(loaded)) };
+}
+
+// Escribe un Map.toml por mapa y borra el de los mapas que ya no están.
+async function writeMapToml(maps, files, folders) {
+  const out = mapsLib.buildToml(maps, { folders });
+  let backups = [];
+  for (const [path, content] of Object.entries(out)) {
+    const data = await editorRequest('POST', '/api/file', { path, content });
+    backups = backups.concat(data.backups || []);
+  }
+  for (const f of files) {
+    if (!out[f.path]) {
+      const data = await editorRequest('POST', '/api/delete', { path: f.path });
+      backups = backups.concat(data.backups || []);
+    }
+  }
+  return { files: Object.keys(out), backups };
+}
+
+function mapErrorStatus(err) {
+  return err instanceof mapsLib.MapError ? 400 : (err.status || 502);
+}
+
+// Drops especiales: el GameServer usa Data/Items/Drops.toml y los
+// Data/Maps/NN-Nombre/Drops.toml si hay alguno y si no, ItemDrop.txt. El editor
+// siempre recibe y manda el texto del .txt; con los TOML el panel convierte en
+// los dos sentidos.
+const ITEM_DROP_TXT = 'Data/Item/ItemDrop.txt';
+
+async function findDropTomlFiles() {
+  const folders = new Map();
+  const files = [];
+  const globalDir = dropsLib.GLOBAL_FILE.slice(0, dropsLib.GLOBAL_FILE.lastIndexOf('/'));
+  if (((await listEditorDir(globalDir)) || []).some((f) => f.type === 'file' && f.name === dropsLib.DROP_FILE)) {
+    files.push({ path: dropsLib.GLOBAL_FILE, map: -1 });
+  }
+  for (const entry of (await listEditorDir(spawns.MAPS_DIR)) || []) {
+    const map = spawns.folderMap(entry.name);
+    if (entry.type !== 'dir' || map < 0) continue;
+    const inside = (await listEditorDir(`${spawns.MAPS_DIR}/${entry.name}`)) || [];
+    if (inside.some((f) => f.type === 'file' && f.name === dropsLib.DROP_FILE)) {
+      if (files.some((f) => f.map === map)) {
+        throw new dropsLib.DropError(`Dos carpetas para el mapa ${map}: '${folders.get(map)}' y '${entry.name}'`);
+      }
+      files.push({ path: `${spawns.MAPS_DIR}/${entry.name}/${dropsLib.DROP_FILE}`, map });
+      folders.set(map, entry.name);
+    } else if (!folders.has(map)) {
+      folders.set(map, entry.name);
+    }
+  }
+  return { files, folders };
+}
+
+// Nombre de cada mapa (de los Map.toml o de MapManager.txt), para las carpetas
+// nuevas.
+async function mapNameLookup() {
+  const maps = parseMapManager((await readMapManager().catch(() => ({ content: '' }))).content);
+  const names = new Map(maps.map((m) => [m.id, m.name]));
+  return (id) => names.get(id);
+}
+
+// Escribe los Drops.toml y borra los que quedaron sin drops.
+async function writeDropToml(drops, files, folders) {
+  const out = dropsLib.buildToml(drops, { mapName: await mapNameLookup(), folders });
+  let backups = [];
+  for (const [path, content] of Object.entries(out)) {
+    const data = await editorRequest('POST', '/api/file', { path, content });
+    backups = backups.concat(data.backups || []);
+  }
+  for (const f of files) {
+    if (!out[f.path]) {
+      const data = await editorRequest('POST', '/api/delete', { path: f.path });
+      backups = backups.concat(data.backups || []);
+    }
+  }
+  return { files: Object.keys(out), backups };
+}
+
+function dropErrorStatus(err) {
+  return err instanceof dropsLib.DropError ? 400 : (err.status || 502);
+}
+
+// Gates: el GameServer usa los Data/Maps/NN-Nombre/Gates.toml si hay alguno y si
+// no, Gate.txt. El editor siempre recibe y manda el texto del .txt; con los TOML
+// el panel convierte en los dos sentidos.
+const GATE_TXT = 'Data/Move/Gate.txt';
+
+async function findGateTomlFiles() {
+  const folders = new Map();
+  const files = [];
+  for (const entry of (await listEditorDir(spawns.MAPS_DIR)) || []) {
+    const map = spawns.folderMap(entry.name);
+    if (entry.type !== 'dir' || map < 0) continue;
+    const inside = (await listEditorDir(`${spawns.MAPS_DIR}/${entry.name}`)) || [];
+    if (inside.some((f) => f.type === 'file' && f.name === gatesLib.GATE_FILE)) {
+      if (files.some((f) => f.map === map)) {
+        throw new gatesLib.GateError(`Dos carpetas para el mapa ${map}: '${folders.get(map)}' y '${entry.name}'`);
+      }
+      files.push({ path: `${spawns.MAPS_DIR}/${entry.name}/${gatesLib.GATE_FILE}`, map });
+      folders.set(map, entry.name);
+    } else if (!folders.has(map)) {
+      folders.set(map, entry.name);
+    }
+  }
+  return { files, folders };
+}
+
+// { format: 'txt' | 'toml', content } con el texto de Gate.txt.
+async function readGates() {
+  const { files } = await findGateTomlFiles();
+  if (!files.length) {
+    return { format: 'txt', content: await readEditorFile(GATE_TXT) };
+  }
+  const loaded = await Promise.all(files.map(async (f) => ({ ...f, content: await readEditorFile(f.path) })));
+  return { format: 'toml', files: files.map((f) => f.path), content: gatesLib.buildLegacy(gatesLib.parseToml(loaded)) };
+}
+
+// Escribe los Gates.toml y borra los de los mapas que quedaron sin gates.
+async function writeGateToml(gates, files, folders) {
+  const out = gatesLib.buildToml(gates, { mapName: await mapNameLookup(), folders });
+  let backups = [];
+  for (const [path, content] of Object.entries(out)) {
+    const data = await editorRequest('POST', '/api/file', { path, content });
+    backups = backups.concat(data.backups || []);
+  }
+  for (const f of files) {
+    if (!out[f.path]) {
+      const data = await editorRequest('POST', '/api/delete', { path: f.path });
+      backups = backups.concat(data.backups || []);
+    }
+  }
+  return { files: Object.keys(out), backups };
+}
+
+function gateErrorStatus(err) {
+  return err instanceof gatesLib.GateError ? 400 : (err.status || 502);
+}
+
+// Zonas (zonas seguras, sin PK y NPCs que mueven): el GameServer usa los
+// Data/Maps/NN-Nombre/Zones.toml si hay alguno y si no, los .txt de
+// Data/Custom. El editor carga y guarda cada lista por separado con el texto de
+// su .txt; con los TOML el panel convierte en los dos sentidos.
+async function findZoneTomlFiles() {
+  const folders = new Map();
+  const files = [];
+  for (const entry of (await listEditorDir(spawns.MAPS_DIR)) || []) {
+    const map = spawns.folderMap(entry.name);
+    if (entry.type !== 'dir' || map < 0) continue;
+    const inside = (await listEditorDir(`${spawns.MAPS_DIR}/${entry.name}`)) || [];
+    if (inside.some((f) => f.type === 'file' && f.name === zonesLib.ZONE_FILE)) {
+      if (files.some((f) => f.map === map)) {
+        throw new zonesLib.ZoneError(`Dos carpetas para el mapa ${map}: '${folders.get(map)}' y '${entry.name}'`);
+      }
+      files.push({ path: `${spawns.MAPS_DIR}/${entry.name}/${zonesLib.ZONE_FILE}`, map });
+      folders.set(map, entry.name);
+    } else if (!folders.has(map)) {
+      folders.set(map, entry.name);
+    }
+  }
+  return { files, folders };
+}
+
+async function readZoneToml(files) {
+  const loaded = await Promise.all(files.map(async (f) => ({ ...f, content: await readEditorFile(f.path) })));
+  return zonesLib.parseToml(loaded);
+}
+
+// Escribe los Zones.toml con `data` y borra los de los mapas que quedaron vacíos.
+async function writeZoneToml(data, files, folders) {
+  const out = zonesLib.buildToml(data, { mapName: await mapNameLookup(), folders });
+  let backups = [];
+  for (const [path, content] of Object.entries(out)) {
+    const result = await editorRequest('POST', '/api/file', { path, content });
+    backups = backups.concat(result.backups || []);
+  }
+  for (const f of files) {
+    if (!out[f.path]) {
+      const result = await editorRequest('POST', '/api/delete', { path: f.path });
+      backups = backups.concat(result.backups || []);
+    }
+  }
+  return { files: Object.keys(out), backups };
+}
+
+function zoneErrorStatus(err) {
+  return err instanceof zonesLib.ZoneError ? 400 : (err.status || 502);
+}
+
+// Editor por carpeta de mapa (lib/map-folders.js), sobre el editor del server.
+const mapFolders = mapFoldersLib.create({
+  list: listEditorDir,
+  read: readEditorFile,
+  write: (path, content) => editorRequest('POST', '/api/file', { path, content }),
+  remove: (path) => editorRequest('POST', '/api/delete', { path })
+}, { names: () => spawnNames() });
+
+function mapFolderRoute(handler) {
+  return async (req, res) => {
+    if (!editorEnabled) {
+      return res.status(503).json({ error: 'Editor disabled' });
+    }
+    try {
+      return res.json(await handler(req));
+    } catch (err) {
+      return res.status(mapFoldersLib.errorStatus(err)).json({ error: err.message });
+    }
+  };
+}
+
+app.get('/admin/server-editor/api/map-folders', requireAdmin, requireAdminPasswordChange,
+  mapFolderRoute(() => mapFolders.summary()));
+
+app.get('/admin/server-editor/api/map-folders/file', requireAdmin, requireAdminPasswordChange,
+  mapFolderRoute((req) => mapFolders.read(String(req.query.folder || ''), String(req.query.kind || ''))));
+
+// { folder, kind, content, check } — con check sólo valida.
+app.post('/admin/server-editor/api/map-folders/file', requireAdmin, requireAdminPasswordChange,
+  mapFolderRoute((req) => mapFolders.save(String(req.body?.folder || ''), String(req.body?.kind || ''), req.body?.content, !!req.body?.check)));
+
+// Modo visual del Spawns.toml: { folder, content } -> { entries } y
+// { folder, entries } -> { content }. No escriben nada.
+app.post('/admin/server-editor/api/map-folders/spawns/parse', requireAdmin, requireAdminPasswordChange,
+  mapFolderRoute((req) => mapFolders.spawnEntries(String(req.body?.folder || ''), req.body?.content)));
+
+app.post('/admin/server-editor/api/map-folders/spawns/build', requireAdmin, requireAdminPasswordChange,
+  mapFolderRoute((req) => mapFolders.spawnText(String(req.body?.folder || ''), req.body?.entries)));
+
+app.post('/admin/server-editor/api/map-folders/delete', requireAdmin, requireAdminPasswordChange,
+  mapFolderRoute((req) => mapFolders.remove(String(req.body?.folder || ''), String(req.body?.kind || ''))));
+
+async function spawnNames() {
+  const [maps, monsters] = await Promise.all([
+    readMapManager().then((m) => parseMapManager(m.content)).catch(() => []),
+    readEditorFile('Data/Monster/Monster.txt').then(parseMonsterTxt).catch(() => [])
+  ]);
+  const mapNames = new Map(maps.map((m) => [m.id, m.name]));
+  const monsterNames = new Map(monsters.map((m) => [m.id, m.name]));
+  return { mapName: (id) => mapNames.get(id), monsterName: (id) => monsterNames.get(id) };
+}
+
+async function writeSpawnToml(entries, folders) {
+  const { mapName } = await spawnNames();
+  const files = spawns.buildToml(entries, { mapName, folders });
+  let backups = [];
+  for (const [path, content] of Object.entries(files)) {
+    const data = await editorRequest('POST', '/api/file', { path, content });
+    backups = backups.concat(data.backups || []);
+  }
+  return { files: Object.keys(files), backups };
+}
+
+function spawnErrorStatus(err) {
+  return err instanceof spawns.SpawnError ? 400 : (err.status || 502);
+}
+
 app.get('/admin/server-editor/api/monster-set', requireAdmin, requireAdminPasswordChange, async (req, res) => {
   if (!editorEnabled) {
     return res.status(503).json({ error: 'Editor disabled' });
   }
   try {
-    const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent('Data/Monster/MonsterSetBase.txt')}`);
-    return res.json({ content: data.content || '' });
+    const { files } = await findSpawnTomlFiles();
+    if (!files.length) {
+      return res.json({ format: 'txt', content: await readEditorFile(MONSTER_SET_TXT) });
+    }
+    const loaded = await Promise.all(files.map(async (f) => ({ ...f, content: await readEditorFile(f.path) })));
+    const { monsterName } = await spawnNames();
+    const content = spawns.buildLegacy(spawns.parseToml(loaded), monsterName);
+    return res.json({ format: 'toml', files: files.map((f) => f.path), content });
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(spawnErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -1995,13 +3369,33 @@ app.post('/admin/server-editor/api/monster-set', requireAdmin, requireAdminPassw
   }
   try {
     const content = String(req.body?.content ?? '');
-    const data = await editorRequest('POST', '/api/file', {
-      path: 'Data/Monster/MonsterSetBase.txt',
-      content
-    });
-    return res.json({ ok: true, backups: data.backups || [] });
+    const { files, folders } = await findSpawnTomlFiles();
+    if (!files.length) {
+      const data = await editorRequest('POST', '/api/file', { path: MONSTER_SET_TXT, content });
+      return res.json({ ok: true, format: 'txt', backups: data.backups || [] });
+    }
+    const written = await writeSpawnToml(spawns.parseLegacy(content), folders);
+    return res.json({ ok: true, format: 'toml', ...written });
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(spawnErrorStatus(err)).json({ error: err.message });
+  }
+});
+
+// Pasa MonsterSetBase.txt a los TOML por mapa. No borra el .txt (queda como
+// respaldo); desde ahí el GameServer usa los TOML.
+app.post('/admin/server-editor/api/monster-set/convert', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const { files, folders } = await findSpawnTomlFiles();
+    if (files.length) {
+      return res.status(409).json({ error: 'Los spawns ya están en formato por mapa.' });
+    }
+    const written = await writeSpawnToml(spawns.parseLegacy(await readEditorFile(MONSTER_SET_TXT)), folders);
+    return res.json({ ok: true, format: 'toml', ...written });
+  } catch (err) {
+    return res.status(spawnErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -2027,10 +3421,9 @@ app.get('/admin/server-editor/api/gates', requireAdmin, requireAdminPasswordChan
     return res.status(503).json({ error: 'Editor disabled' });
   }
   try {
-    const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent('Data/Move/Gate.txt')}`);
-    return res.json({ content: data.content || '' });
+    return res.json(await readGates());
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(gateErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -2040,13 +3433,33 @@ app.post('/admin/server-editor/api/gates', requireAdmin, requireAdminPasswordCha
   }
   try {
     const content = String(req.body?.content ?? '');
-    const data = await editorRequest('POST', '/api/file', {
-      path: 'Data/Move/Gate.txt',
-      content
-    });
-    return res.json({ ok: true, backups: data.backups || [] });
+    const { files, folders } = await findGateTomlFiles();
+    if (!files.length) {
+      const data = await editorRequest('POST', '/api/file', { path: GATE_TXT, content });
+      return res.json({ ok: true, format: 'txt', backups: data.backups || [] });
+    }
+    const written = await writeGateToml(gatesLib.parseLegacy(content), files, folders);
+    return res.json({ ok: true, format: 'toml', ...written });
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(gateErrorStatus(err)).json({ error: err.message });
+  }
+});
+
+// Pasa Gate.txt a un Gates.toml por mapa. No borra el .txt (queda como
+// respaldo); desde ahí el GameServer usa los TOML.
+app.post('/admin/server-editor/api/gates/convert', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const { files, folders } = await findGateTomlFiles();
+    if (files.length) {
+      return res.status(409).json({ error: 'Las gates ya están en formato por mapa.' });
+    }
+    const written = await writeGateToml(gatesLib.parseLegacy(await readEditorFile(GATE_TXT)), [], folders);
+    return res.json({ ok: true, format: 'toml', ...written });
+  } catch (err) {
+    return res.status(gateErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -2083,10 +3496,9 @@ app.get('/admin/server-editor/api/mapmanager', requireAdmin, requireAdminPasswor
     return res.status(503).json({ error: 'Editor disabled' });
   }
   try {
-    const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent('Data/MapManager.txt')}`);
-    return res.json({ content: data.content || '' });
+    return res.json(await readMapManager());
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(mapErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -2096,13 +3508,36 @@ app.post('/admin/server-editor/api/mapmanager', requireAdmin, requireAdminPasswo
   }
   try {
     const content = String(req.body?.content ?? '');
-    const data = await editorRequest('POST', '/api/file', {
-      path: 'Data/MapManager.txt',
-      content
-    });
-    return res.json({ ok: true, backups: data.backups || [] });
+    const { files, folders } = await findMapTomlFiles();
+    if (!files.length) {
+      const data = await editorRequest('POST', '/api/file', { path: MAP_MANAGER_TXT, content });
+      return res.json({ ok: true, format: 'txt', backups: data.backups || [] });
+    }
+    // El .txt no trae la música: se conserva la de los Map.toml actuales.
+    const current = await Promise.all(files.map(async (f) => ({ ...f, content: await readEditorFile(f.path) })));
+    const maps = mapsLib.keepMusic(mapsLib.parseLegacy(content), mapsLib.parseToml(current));
+    const written = await writeMapToml(maps, files, folders);
+    return res.json({ ok: true, format: 'toml', ...written });
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(mapErrorStatus(err)).json({ error: err.message });
+  }
+});
+
+// Pasa MapManager.txt a un Map.toml por mapa. No borra el .txt (queda como
+// respaldo); desde ahí el GameServer usa los TOML.
+app.post('/admin/server-editor/api/mapmanager/convert', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const { files, folders } = await findMapTomlFiles();
+    if (files.length) {
+      return res.status(409).json({ error: 'Las reglas de los mapas ya están en formato por mapa.' });
+    }
+    const written = await writeMapToml(mapsLib.parseLegacy(await readEditorFile(MAP_MANAGER_TXT)), [], folders);
+    return res.json({ ok: true, format: 'toml', ...written });
+  } catch (err) {
+    return res.status(mapErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -2153,10 +3588,412 @@ app.post('/admin/server-editor/api/notices', requireAdmin, requireAdminPasswordC
   }
   try {
     const content = String(req.body?.content ?? '');
+    // Un aviso de más de 127 bytes hace fallar la carga del archivo en el server.
+    const errors = noticeLimits.validateNoticeContent(content);
+    if (errors.length > 0) {
+      return res.status(400).json({ error: errors.join('. ') });
+    }
     const data = await editorRequest('POST', '/api/file', {
       path: 'Data/Util/Notice.txt',
       content
     });
+    return res.json({ ok: true, backups: data.backups || [] });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+// ── Traducciones del server (Data/Text/<idioma>/*.txt) ───────────────────────
+// Los nombres de referencia salen de los datos del server; la traducción es
+// opcional y pisa al nombre que trae el cliente. Las reglas de validación están en
+// lib/translations.js.
+const TEXT_REFERENCE_FILES = {
+  items: 'Data/Item/Item.txt',
+  monsters: 'Data/Monster/Monster.txt',
+  skills: 'Data/Skill/Skill.txt',
+  client: 'Data/Text/Eng/Client.txt',
+  // El texto original de cada fila del Text.bmd, por idioma
+  // (server/tools/gen_globaltext_reference.py).  El server no lo lee.
+  globaltext: (lang) => `Data/Text/Reference/${lang}/GlobalText.txt`
+};
+
+async function readTextBundle(lang, table) {
+  // Un archivo de traducciones que todavía no existe se trata como vacío: se crea al guardar.
+  let current = { content: '' };
+  try {
+    current = await editorRequest('GET', `/api/file?path=${encodeURIComponent(translations.pathFor(lang, table))}`);
+  } catch (err) {
+    if (!/ENOENT/.test(String(err.message))) throw err;
+  }
+  return {
+    parsed: translations.parseTranslations(current.content, table),
+    reference: table === 'tooltips' ? await readTooltipReference() : await readFileReference(table, lang)
+  };
+}
+
+async function readFileReference(table, lang) {
+  const file = TEXT_REFERENCE_FILES[table];
+  const path = typeof file === 'function' ? file(lang) : file;
+  let reference;
+  try {
+    reference = await editorRequest('GET', `/api/file?path=${encodeURIComponent(path)}`);
+  } catch (err) {
+    // La referencia de GlobalText es un archivo nuevo: en una instalación que ya
+    // existe no está hasta copiarlo al volumen.  Sin ella se editan las filas
+    // que ya tienen traducción.
+    if (table === 'globaltext' && /ENOENT/.test(String(err.message))) return [];
+    throw err;
+  }
+  return translations.parseReference(reference.content, table);
+}
+
+// Datos extra de los items (Fase 5): Data/Items/NN-nombre.toml, uno por sección.
+// Si no hay ninguno (server sin convertir con `mu-data import-items`), el panel
+// sigue con los archivos de antes.
+async function readItemSections() {
+  const names = await editorFileNames(itemExtras.ITEMS_DIR);
+  const out = {};
+  for (const name of names) {
+    const section = itemExtras.fileSection(name);
+    if (section < 0) continue;
+    const path = `${itemExtras.ITEMS_DIR}/${name}`;
+    const text = await readEditorFile(path);
+    out[section] = { path, text, items: itemExtras.parseSection(text, name) };
+  }
+  return out;
+}
+
+async function writeItemSection(sections, section, text) {
+  const path = sections[section]?.path || itemExtras.sectionPath(section);
+  return editorRequest('POST', '/api/file', { path, content: text });
+}
+
+function itemNameMap(items) {
+  return Object.fromEntries(items.map((item) => [item.key.join(','), item.name]));
+}
+
+// Lo que el editor de items custom muestra como "JSON del item" y "JSON del pet",
+// armado desde el TOML de la sección.
+function extrasToJson(kind, key, item) {
+  if (!item) return null;
+  if (kind === 'pets') return item.pet ? { item: `${key[0]},${key[1]}`, ...item.pet } : null;
+  const out = { item: `${key[0]},${key[1]}` };
+  for (const field of ['inventory', 'effects', 'tooltip']) {
+    if (item[field] !== undefined) out[field] = item[field];
+  }
+  return Object.keys(out).length > 1 ? out : null;
+}
+
+// Las líneas de tooltip originales salen de los items custom: una entrada
+// por línea, con el nombre del item para reconocerla.
+async function readTooltipReference() {
+  const sections = await readItemSections();
+  if (Object.keys(sections).length) {
+    const items = await readItemList();
+    const nameOf = new Map(items.map((item) => [item.key.join(','), item.name]));
+    const out = [];
+    for (const section of Object.keys(sections).map(Number).sort((a, b) => a - b)) {
+      for (const [index, item] of Object.entries(sections[section].items)) {
+        const lines = Array.isArray(item.tooltip) ? item.tooltip : [];
+        lines.slice(0, customItems.MAX_TOOLTIP_LINES).forEach((line, n) => {
+          const text = typeof line === 'string' ? line : line?.text;
+          if (typeof text === 'string' && text !== '') out.push({ key: [section, Number(index), n], name: text, label: nameOf.get(`${section},${index}`) || '' });
+        });
+      }
+    }
+    return out;
+  }
+  const [names, items] = await Promise.all([editorFileNames(customItems.KINDS.items), readItemList()]);
+  const nameOf = new Map(items.map((item) => [item.key.join(','), item.name]));
+  const out = [];
+  for (const file of names.sort()) {
+    const key = customItems.keyFromFileName(file);
+    if (!key) continue;
+    let parsed;
+    try {
+      const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent(customItems.pathFor('items', key))}`);
+      parsed = customItems.parseJsonFile(data.content);
+    } catch (err) {
+      continue;
+    }
+    const lines = Array.isArray(parsed?.data?.tooltip) ? parsed.data.tooltip : [];
+    lines.slice(0, customItems.MAX_TOOLTIP_LINES).forEach((line, n) => {
+      const text = typeof line === 'string' ? line : line?.text;
+      if (typeof text === 'string' && text !== '') out.push({ key: [key[0], key[1], n], name: text, label: nameOf.get(key.join(',')) || '' });
+    });
+  }
+  return out;
+}
+
+app.get('/admin/server-editor/api/texts', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  const lang = String(req.query.lang || '');
+  const table = String(req.query.table || '');
+  if (!translations.isLang(lang) || !translations.isTable(table)) {
+    return res.status(400).json({ error: 'Idioma o tabla inválidos' });
+  }
+  try {
+    const { parsed, reference } = await readTextBundle(lang, table);
+    return res.json({
+      lang,
+      table,
+      maxBytes: translations.maxBytesFor(table),
+      reference,
+      translations: parsed.entries.map((entry) => ({ key: entry.key, name: entry.name })),
+      errors: parsed.errors
+    });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/texts', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  const lang = String(req.body?.lang || '');
+  const table = String(req.body?.table || '');
+  const edits = req.body?.edits;
+  if (!translations.isLang(lang) || !translations.isTable(table) || !Array.isArray(edits) || edits.length > 5000) {
+    return res.status(400).json({ error: 'Pedido inválido' });
+  }
+  try {
+    const { parsed, reference } = await readTextBundle(lang, table);
+    // En Client.txt los %d/%s tienen que ser los del inglés. El inglés mismo no
+    // tiene contra qué compararse acá: su referencia es el propio archivo.  En
+    // GlobalText.txt, los de la fila original del Text.bmd de ese idioma.
+    const byKey = new Map(reference.map((entry) => [entry.key.join('	'), entry.name]));
+    const checkFormat = (table === 'client' && lang !== 'Eng') || table === 'globaltext';
+    const referenceFor = checkFormat ? (key) => byKey.get(key.join('	')) : undefined;
+    const result = translations.applyEdits(parsed, edits, table, { referenceFor });
+    if (result.errors) {
+      return res.status(400).json({ error: 'Hay textos inválidos', errors: result.errors });
+    }
+    const content = translations.serializeTranslations(parsed, result.entries, { table, lang });
+    const data = await editorRequest('POST', '/api/file', { path: translations.pathFor(lang, table), content });
+    return res.json({ ok: true, count: result.entries.length, backups: data.backups || [] });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+// ── Items custom (Data/Custom/Items y Data/Custom/Pets) ──────────────────────
+// Un JSON por item, con efectos, pose de inventario y tooltip (items) o con el
+// movimiento y las habilidades (pets). Las reglas están en lib/custom-items.js.
+async function editorFileNames(directory) {
+  try {
+    const data = await editorRequest('GET', `/api/list?path=${encodeURIComponent(directory)}`);
+    return (data.entries || []).filter((entry) => entry.type === 'file').map((entry) => entry.name);
+  } catch (err) {
+    // Una carpeta que todavía no existe es una lista vacía.
+    if (/ENOENT|no such file|Not a directory/i.test(String(err.message))) return [];
+    throw err;
+  }
+}
+
+async function readItemList() {
+  const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent('Data/Item/Item.txt')}`);
+  return customItems.parseItemList(data.content);
+}
+
+function customKey(value) {
+  const key = String(value || '').split(',').map((n) => Number(n));
+  return customItems.validKey(key) ? key : null;
+}
+
+app.get('/admin/server-editor/api/custom-items', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const sections = await readItemSections();
+    let files;
+    if (Object.keys(sections).length) {
+      files = { items: [], pets: [] };
+      for (const section of Object.keys(sections).map(Number).sort((a, b) => a - b)) {
+        for (const index of Object.keys(sections[section].items).map(Number).sort((a, b) => a - b)) {
+          const key = [section, index];
+          if (extrasToJson('items', key, sections[section].items[index])) files.items.push(key);
+          if (extrasToJson('pets', key, sections[section].items[index])) files.pets.push(key);
+        }
+      }
+    } else {
+      const [itemFiles, petFiles] = await Promise.all([editorFileNames(customItems.KINDS.items), editorFileNames(customItems.KINDS.pets)]);
+      const keys = (names) => names.map(customItems.keyFromFileName).filter(Boolean);
+      files = { items: keys(itemFiles), pets: keys(petFiles) };
+    }
+    const items = await readItemList();
+    return res.json({
+      items,
+      files,
+      storage: Object.keys(sections).length ? 'toml' : 'json',
+      colors: customItems.TOOLTIP_COLORS,
+      maxTooltipLines: customItems.MAX_TOOLTIP_LINES,
+      layouts: Array.from({ length: 16 }, (_, section) => itemRows.statColumns(section)),
+      prefix: itemRows.PREFIX,
+      maxNameBytes: itemRows.MAX_NAME_BYTES
+    });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+app.get('/admin/server-editor/api/custom-items/file', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  const kind = String(req.query.kind || '');
+  const key = customKey(req.query.key);
+  if (!customItems.isKind(kind) || !key) {
+    return res.status(400).json({ error: 'Pedido inválido' });
+  }
+  try {
+    const sections = await readItemSections();
+    if (Object.keys(sections).length) {
+      const data = extrasToJson(kind, key, sections[key[0]]?.items[key[1]]);
+      return data ? res.json({ exists: true, header: [], data, hasInnerComments: false }) : res.json({ exists: false });
+    }
+    let content;
+    try {
+      content = (await editorRequest('GET', `/api/file?path=${encodeURIComponent(customItems.pathFor(kind, key))}`)).content;
+    } catch (err) {
+      if (/ENOENT|no such file/i.test(String(err.message))) return res.json({ exists: false });
+      throw err;
+    }
+    const parsed = customItems.parseJsonFile(content);
+    if (parsed.error) {
+      return res.json({ exists: true, error: parsed.error, raw: content });
+    }
+    return res.json({ exists: true, header: parsed.header, data: parsed.data, hasInnerComments: parsed.hasInnerComments });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/custom-items/file', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  const kind = String(req.body?.kind || '');
+  const key = customKey(req.body?.key);
+  const data = req.body?.data;
+  if (!customItems.isKind(kind) || !key || data === null || typeof data !== 'object' || Array.isArray(data)) {
+    return res.status(400).json({ error: 'Pedido inválido' });
+  }
+  try {
+    // El archivo se llama como su item: la clave "item" no puede discrepar del nombre.
+    const body = { ...data, item: `${key[0]},${key[1]}` };
+    let errors;
+    if (kind === 'pets') {
+      const item = (await readItemList()).find((entry) => entry.key[0] === key[0] && entry.key[1] === key[1]);
+      if (!item) return res.status(400).json({ error: 'El item no existe en Item.txt' });
+      errors = customItems.validatePetJson(body, { itemSlot: item.slot });
+    } else {
+      errors = customItems.validateItemJson(body);
+    }
+    if (errors.length > 0) {
+      return res.status(400).json({ error: 'El archivo tiene errores', errors });
+    }
+    const sections = await readItemSections();
+    if (Object.keys(sections).length) {
+      const item = { ...(sections[key[0]]?.items[key[1]] || {}) };
+      if (kind === 'pets') {
+        const { item: _ignored, ...pet } = body;
+        item.pet = pet;
+      } else {
+        for (const field of ['inventory', 'effects', 'tooltip']) {
+          if (body[field] !== undefined) item[field] = body[field];
+          else delete item[field];
+        }
+      }
+      const names = itemNameMap(await readItemList());
+      const text = itemExtras.replaceItem(sections[key[0]]?.text || '', key[0], key[1], item, names[key.join(',')] || '');
+      itemExtras.parseSection(text, itemExtras.sectionFileName(key[0]));
+      const saved = await writeItemSection(sections, key[0], text);
+      return res.json({ ok: true, backups: saved.backups || [] });
+    }
+    const header = Array.isArray(req.body?.header) ? req.body.header.map(String) : [];
+    const saved = await editorRequest('POST', '/api/file', {
+      path: customItems.pathFor(kind, key),
+      content: customItems.serializeJsonFile(header, body)
+    });
+    return res.json({ ok: true, backups: saved.backups || [] });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+// Fila de Item.txt: los datos del item y sus columnas custom (comportamiento, carpeta,
+// modelo, brillo, modelo puesto y gate).
+async function readItemFile() {
+  const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent('Data/Item/Item.txt')}`);
+  return { content: data.content, file: itemRows.parseItemFile(data.content) };
+}
+
+app.get('/admin/server-editor/api/custom-items/row', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  const key = customKey(req.query.key);
+  if (!key) {
+    return res.status(400).json({ error: 'Pedido inválido' });
+  }
+  try {
+    const { file } = await readItemFile();
+    const row = itemRows.findRow(file, key);
+    if (!row) return res.status(404).json({ error: 'El item no existe en Item.txt' });
+    return res.json({ row: itemRows.rowModel(key[0], row), nextFree: itemRows.nextFreeIndex(file, key[0]) });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/custom-items/row', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  const mode = String(req.body?.mode || '');
+  const row = req.body?.row;
+  if ((mode !== 'add' && mode !== 'edit') || row === null || typeof row !== 'object') {
+    return res.status(400).json({ error: 'Pedido inválido' });
+  }
+  try {
+    const { content } = await readItemFile();
+    const result = mode === 'add' ? itemRows.addRow(content, row) : itemRows.replaceRow(content, row);
+    if (result.errors) {
+      return res.status(400).json({ error: 'La fila tiene errores', errors: result.errors });
+    }
+    const saved = await editorRequest('POST', '/api/file', { path: 'Data/Item/Item.txt', content: result.content });
+    return res.json({ ok: true, backups: saved.backups || [] });
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+app.post('/admin/server-editor/api/custom-items/delete', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  const kind = String(req.body?.kind || '');
+  const key = customKey(req.body?.key);
+  if (!customItems.isKind(kind) || !key) {
+    return res.status(400).json({ error: 'Pedido inválido' });
+  }
+  try {
+    const sections = await readItemSections();
+    if (Object.keys(sections).length) {
+      const current = sections[key[0]]?.items[key[1]];
+      if (!current) return res.json({ ok: true, backups: [] });
+      const item = { ...current };
+      if (kind === 'pets') delete item.pet;
+      else for (const field of ['inventory', 'effects', 'tooltip']) delete item[field];
+      const text = itemExtras.replaceItem(sections[key[0]].text, key[0], key[1], item);
+      const saved = await writeItemSection(sections, key[0], text);
+      return res.json({ ok: true, backups: saved.backups || [] });
+    }
+    const data = await editorRequest('POST', '/api/delete', { path: customItems.pathFor(kind, key) });
     return res.json({ ok: true, backups: data.backups || [] });
   } catch (err) {
     return res.status(err.status || 502).json({ error: err.message });
@@ -2285,14 +4122,20 @@ app.get('/admin/server-editor/api/custom', requireAdmin, requireAdminPasswordCha
     return res.status(503).json({ error: 'Editor disabled' });
   }
   try {
-    const filePath = getCustomFilePath(req.query.kind);
+    const kind = String(req.query.kind || '').toLowerCase();
+    const filePath = getCustomFilePath(kind);
     if (!filePath) {
       return res.status(400).json({ error: 'Tipo de custom invalido' });
     }
-    const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent(filePath)}`);
-    return res.json({ content: data.content || '' });
+    const { files } = await findZoneTomlFiles();
+    if (!files.length) {
+      const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent(filePath)}`);
+      return res.json({ format: 'txt', content: data.content || '' });
+    }
+    const zones = await readZoneToml(files);
+    return res.json({ format: 'toml', content: zonesLib.buildLegacy(kind, zones[kind]) });
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(zoneErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -2301,18 +4144,47 @@ app.post('/admin/server-editor/api/custom', requireAdmin, requireAdminPasswordCh
     return res.status(503).json({ error: 'Editor disabled' });
   }
   try {
-    const filePath = getCustomFilePath(req.query.kind);
+    const kind = String(req.query.kind || '').toLowerCase();
+    const filePath = getCustomFilePath(kind);
     if (!filePath) {
       return res.status(400).json({ error: 'Tipo de custom invalido' });
     }
     const content = String(req.body?.content ?? '');
-    const data = await editorRequest('POST', '/api/file', {
-      path: filePath,
-      content
-    });
-    return res.json({ ok: true, backups: data.backups || [] });
+    const { files, folders } = await findZoneTomlFiles();
+    if (!files.length) {
+      const data = await editorRequest('POST', '/api/file', { path: filePath, content });
+      return res.json({ ok: true, format: 'txt', backups: data.backups || [] });
+    }
+    // Sólo cambia la lista de `kind`; las otras dos quedan como están.
+    const zones = await readZoneToml(files);
+    zones[kind] = zonesLib.parseLegacy(kind, content);
+    const written = await writeZoneToml(zones, files, folders);
+    return res.json({ ok: true, format: 'toml', ...written });
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(zoneErrorStatus(err)).json({ error: err.message });
+  }
+});
+
+// Pasa los tres .txt de Data/Custom a un Zones.toml por mapa. No borra los .txt
+// (quedan como respaldo); desde ahí el GameServer usa los TOML.
+app.post('/admin/server-editor/api/custom/convert', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const { files, folders } = await findZoneTomlFiles();
+    if (files.length) {
+      return res.status(409).json({ error: 'Las zonas ya están en formato por mapa.' });
+    }
+    const zones = {};
+    for (const kind of zonesLib.KINDS) {
+      const text = await readEditorFile(getCustomFilePath(kind)).catch(() => '');
+      zones[kind] = zonesLib.parseLegacy(kind, text);
+    }
+    const written = await writeZoneToml(zones, [], folders);
+    return res.json({ ok: true, format: 'toml', ...written });
+  } catch (err) {
+    return res.status(zoneErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -2366,6 +4238,16 @@ app.get('/admin/server-editor/api/items-base', requireAdmin, requireAdminPasswor
     return res.status(400).json({ error: 'Tipo invalido.' });
   }
   try {
+    const kind = String(req.query.kind).toLowerCase();
+    if (kind !== 'item') {
+      // Con Data/Items el precio y el apilado viven en el TOML de cada sección;
+      // el editor sigue viendo la tabla de siempre.
+      const sections = await readItemSections();
+      if (Object.keys(sections).length) {
+        const items = Object.fromEntries(Object.entries(sections).map(([section, data]) => [section, data.items]));
+        return res.json({ format: 'toml', content: itemExtras.buildRows(kind, items, itemNameMap(await readItemList())) });
+      }
+    }
     const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent(path)}`);
     return res.json({ content: data.content || '' });
   } catch (err) {
@@ -2383,6 +4265,20 @@ app.post('/admin/server-editor/api/items-base', requireAdmin, requireAdminPasswo
   }
   try {
     const content = String(req.body?.content ?? '');
+    const kind = String(req.query.kind).toLowerCase();
+    if (kind !== 'item') {
+      const sections = await readItemSections();
+      if (Object.keys(sections).length) {
+        const files = Object.fromEntries(Object.entries(sections).map(([section, data]) => [section, data.text]));
+        const changed = itemExtras.applyRows(kind, itemExtras.parseRows(kind, content), files, itemNameMap(await readItemList()));
+        const backups = [];
+        for (const [section, text] of Object.entries(changed)) {
+          const saved = await writeItemSection(sections, Number(section), text);
+          backups.push(...(saved.backups || []));
+        }
+        return res.json({ ok: true, backups });
+      }
+    }
     const data = await editorRequest('POST', '/api/file', { path, content });
     return res.json({ ok: true, backups: data.backups || [] });
   } catch (err) {
@@ -2395,10 +4291,14 @@ app.get('/admin/server-editor/api/drop', requireAdmin, requireAdminPasswordChang
     return res.status(503).json({ error: 'Editor disabled' });
   }
   try {
-    const data = await editorRequest('GET', `/api/file?path=${encodeURIComponent('Data/Item/ItemDrop.txt')}`);
-    return res.json({ content: data.content || '' });
+    const { files } = await findDropTomlFiles();
+    if (!files.length) {
+      return res.json({ format: 'txt', content: await readEditorFile(ITEM_DROP_TXT) });
+    }
+    const loaded = await Promise.all(files.map(async (f) => ({ ...f, content: await readEditorFile(f.path) })));
+    return res.json({ format: 'toml', files: files.map((f) => f.path), content: dropsLib.buildLegacy(dropsLib.parseToml(loaded)) });
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(dropErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -2408,13 +4308,33 @@ app.post('/admin/server-editor/api/drop', requireAdmin, requireAdminPasswordChan
   }
   try {
     const content = String(req.body?.content ?? '');
-    const data = await editorRequest('POST', '/api/file', {
-      path: 'Data/Item/ItemDrop.txt',
-      content
-    });
-    return res.json({ ok: true, backups: data.backups || [] });
+    const { files, folders } = await findDropTomlFiles();
+    if (!files.length) {
+      const data = await editorRequest('POST', '/api/file', { path: ITEM_DROP_TXT, content });
+      return res.json({ ok: true, format: 'txt', backups: data.backups || [] });
+    }
+    const written = await writeDropToml(dropsLib.parseLegacy(content), files, folders);
+    return res.json({ ok: true, format: 'toml', ...written });
   } catch (err) {
-    return res.status(err.status || 502).json({ error: err.message });
+    return res.status(dropErrorStatus(err)).json({ error: err.message });
+  }
+});
+
+// Pasa ItemDrop.txt a Items/Drops.toml y un Drops.toml por mapa. No borra el
+// .txt (queda como respaldo); desde ahí el GameServer usa los TOML.
+app.post('/admin/server-editor/api/drop/convert', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  if (!editorEnabled) {
+    return res.status(503).json({ error: 'Editor disabled' });
+  }
+  try {
+    const { files, folders } = await findDropTomlFiles();
+    if (files.length) {
+      return res.status(409).json({ error: 'Los drops ya están en formato por mapa.' });
+    }
+    const written = await writeDropToml(dropsLib.parseLegacy(await readEditorFile(ITEM_DROP_TXT)), [], folders);
+    return res.json({ ok: true, format: 'toml', ...written });
+  } catch (err) {
+    return res.status(dropErrorStatus(err)).json({ error: err.message });
   }
 });
 
@@ -2611,11 +4531,12 @@ app.post('/admin/accounts/new', requireAdmin, requireAdminPasswordChange, async 
     const accountExpireValue = accountExpire.value ? accountExpire.value : new Date();
     const blockExpireValue = blocked ? blockExpire.value : '1900-01-01 00:00:00';
 
+    const storedPassword = await accountPassword.make(password, passwordColumnWide);
     await conn.query(
       `INSERT INTO MEMB_INFO
        (memb___id, memb__pwd, memb_name, mail_addr, sno__numb, AccountLevel, AccountExpireDate, bloc_code, Bloc_Expire)
-       VALUES (?, UNHEX(MD5(?)), ?, ?, ?, ?, ?, ?, ?)`,
-      [account, password, name, email || null, code, accountLevelField.value, accountExpireValue, blocked ? 1 : 0, blockExpireValue]
+       VALUES (?, ${storedPassword.sql}, ?, ?, ?, ?, ?, ?, ?)`,
+      [account, storedPassword.value, name, email || null, code, accountLevelField.value, accountExpireValue, blocked ? 1 : 0, blockExpireValue]
     );
 
     await conn.query(
@@ -2777,8 +4698,9 @@ app.post('/admin/accounts/:id', requireAdmin, requireAdminPasswordChange, async 
   ];
 
   if (password) {
-    fields.push('memb__pwd = UNHEX(MD5(?))');
-    params.push(password);
+    const storedPassword = await accountPassword.make(password, passwordColumnWide);
+    fields.push(`memb__pwd = ${storedPassword.sql}`);
+    params.push(storedPassword.value);
   }
 
   params.push(accountId);
@@ -3048,9 +4970,9 @@ app.post('/admin/accounts/:id/warehouse/editor', requireAdmin, requireAdminPassw
   return res.redirect(`/admin/accounts/${encodeURIComponent(accountId)}/warehouse/editor?ok=${encodeURIComponent('Baul actualizado')}`);
 });
 
-app.get('/admin/item-defs.json', requireAdmin, requireAdminPasswordChange, (req, res) => {
-  const { defs } = getItemDefs();
-  res.json({ items: defs });
+app.get('/admin/item-defs.json', requireAdmin, requireAdminPasswordChange, async (req, res) => {
+  const { defs, source } = await getItemDefs();
+  res.json({ items: defs, source });
 });
 
 app.post('/admin/accounts/:id/warehouse', requireAdmin, requireAdminPasswordChange, async (req, res) => {
@@ -3157,11 +5079,15 @@ app.post('/admin/news/:id/delete', requireAdmin, requireAdminPasswordChange, asy
   res.redirect('/admin/news');
 });
 
+app.use(errorPage);
+
 ensureSchema()
   .then(() => {
-    app.listen(Number(WEB_PORT), () => {
+    const server = app.listen(Number(WEB_PORT), () => {
       console.log(`mu-web listening on ${WEB_PORT}`);
     });
+    // Versión web del cliente: WebSocket del navegador <-> TCP del server.
+    playGateway.attach(server, { trustProxy: trustProxyEnabled });
   })
   .catch((err) => {
     console.error('Failed to start mu-web', err);

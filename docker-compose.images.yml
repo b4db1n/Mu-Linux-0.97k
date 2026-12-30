@@ -32,6 +32,28 @@ services:
       DB_PASS: ${DB_PASS}
       DB_NAME: ${DB_NAME}
       PUBLIC_IP: ${PUBLIC_IP}
+      MU_TRACE_ENABLED: ${MU_TRACE_ENABLED:-0}
+      MU_TRACE_RECORD: ${MU_TRACE_RECORD:-0}
+      MU_TRACE_KEEP_MB: ${MU_TRACE_KEEP_MB:-1024}
+      # Parches del operador para el launcher (docs/parches-del-launcher.md).
+      MU_UPDATE_ENABLED: ${MU_UPDATE_ENABLED:-0}
+      MU_UPDATE_CHANNEL: ${MU_UPDATE_CHANNEL:-mi-server/overlay}
+      MU_UPDATE_INTERVAL: ${MU_UPDATE_INTERVAL:-30}
+      MU_UPDATE_URL: ${MU_UPDATE_URL:-}
+      MU_LAUNCHER_CONNECT_SERVERS: ${MU_LAUNCHER_CONNECT_SERVERS:-}
+      MU_LAUNCHER_NEWS: ${MU_LAUNCHER_NEWS:-}
+      MU_LAUNCHER_WEB_URL: ${MU_LAUNCHER_WEB_URL:-}
+      MU_LAUNCHER_REQUIRED: ${MU_LAUNCHER_REQUIRED:-0}
+      MU_LAUNCHER_BASE_SOURCE: ${MU_LAUNCHER_BASE_SOURCE:-}
+      MU_LAUNCHER_BASE_TAG: ${MU_LAUNCHER_BASE_TAG:-}
+      MU_LAUNCHER_BASE_KEY: ${MU_LAUNCHER_BASE_KEY:-}
+      # MU-Guard (docs/mu-guard.md): protección del cliente.
+      MU_GUARD_ENABLED: ${MU_GUARD_ENABLED:-0}
+      MU_GUARD_REQUIRED: ${MU_GUARD_REQUIRED:-0}
+      MU_GUARD_PORT: ${MU_GUARD_PORT:-28980}
+      # Versión web del cliente: puerto interno (puerto + 100) para el puente de
+      # mu-web.  La misma clave va en mu-web; vacía, no hay versión web.
+      MU_WEB_GATEWAY_KEY: ${MU_WEB_GATEWAY_KEY:-}
     depends_on:
       mysql:
         condition: service_healthy
@@ -41,9 +63,15 @@ services:
       # ConnectServer inside the container. On Windows it often falls in an
       # excluded port range, and publishing it keeps the container from starting.
       - "55901:55901/tcp"
+      # mu-guard (MU_GUARD_ENABLED=1): el guardián del cliente se conecta acá.
+      - "${MU_GUARD_PORT:-28980}:${MU_GUARD_PORT:-28980}/tcp"
     volumes:
       - mu_data:/opt/mu/Data:rw
       - mu_gameserver_data:/opt/mu/GameServer/Data:rw
+      # Logs y traza de paquetes (mu-trace): sobreviven a recrear el contenedor.
+      - mu_gameserver_log:/opt/mu/GameServer/LOG:rw
+      # Parches del operador, en su propio volumen: lo monta también mu-web.
+      - mu_patches:/opt/mu/Data/Patches:rw
     networks:
       - default
 
@@ -60,6 +88,13 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      PROTECTION_REMOVAL_HOURS: ${PROTECTION_REMOVAL_HOURS:-72}
       GEOIP_ENABLED: ${GEOIP_ENABLED:-0}
       GEOIP_HIDDEN_COUNTRIES: ${GEOIP_HIDDEN_COUNTRIES:-}
       ACQUISITION_TRACKING: ${ACQUISITION_TRACKING:-0}
@@ -67,6 +102,16 @@ services:
       ADMIN_USER: ${ADMIN_USER}
       ADMIN_PASS: ${ADMIN_PASS}
       TRUST_PROXY: ${TRUST_PROXY}
+      # Versión web del cliente (lib/play-gateway.js).
+      MU_WEB_GATEWAY_KEY: ${MU_WEB_GATEWAY_KEY:-}
+      MU_WEB_SERVER_HOST: mu-server
+      MU_WEB_ORIGINS: ${MU_WEB_ORIGINS:-}
+      # Archivos de la versión web en /jugar (lib/play-files.js): el build y, en
+      # game/, los del juego.  Sin build en la carpeta, /jugar no se publica.
+      MU_WEB_CLIENT_DIR: /app/jugar
+      WEB_RATE_LIMIT_PER_MINUTE: ${WEB_RATE_LIMIT_PER_MINUTE:-600}
+      MU_UPDATE_ENABLED: ${MU_UPDATE_ENABLED:-0}
+      UPDATES_RATE_LIMIT_PER_MINUTE: ${UPDATES_RATE_LIMIT_PER_MINUTE:-120}
       TZ: ${TZ}
       TIMEZONE: ${TIMEZONE}
       EDITOR_ENABLED: ${EDITOR_ENABLED}
@@ -75,6 +120,13 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+    volumes:
+      # Sólo lectura, y sólo los parches: nunca montar mu_data acá (ahí está
+      # la clave privada del server).
+      - mu_patches:/app/updates:ro
+      # La carpeta de la versión web, en el host: sobrevive a recrear el
+      # contenedor (copiarla adentro con docker cp se pierde).
+      - ${MU_WEB_CLIENT_PATH:-./web-client}:/app/jugar:ro
     ports:
       - "8085:8080"
     networks:
@@ -94,7 +146,12 @@ services:
     volumes:
       - mu_data:/opt/mu/Data:rw
       - mu_gameserver_data:/opt/mu/GameServer/Data:rw
+      # Parches del launcher (panel web, "Versión y parches"): el mismo volumen
+      # que mu-server publica con mu-patch.
+      - mu_patches:/opt/mu/Data/Patches:rw
       - mu_editor_backups:/backups
+      # Logs del server, para verlos en vivo desde el panel (sólo lectura).
+      - mu_gameserver_log:/opt/mu/GameServer/LOG:ro
     networks:
       - default
 
@@ -102,7 +159,9 @@ volumes:
   mu_mysql:
   mu_data:
   mu_gameserver_data:
+  mu_gameserver_log:
   mu_editor_backups:
+  mu_patches:
 
 networks:
   proxy_net:
