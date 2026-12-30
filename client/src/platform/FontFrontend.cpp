@@ -253,7 +253,7 @@ void CFont::CreatePortableFonts(DWORD windowWidth)
 #endif
     for (int i = 0; i < MAX_FONT_TYPES; ++i) {
         const int logical = i == FONT_BIG ? (cfg.present ? m_Height * 2 : (m_Height - 1) * 2) : m_Height;
-        const int height = std::max(1, (int)std::lround(logical * dpr));
+        const int height = (std::max)(1, (int)std::lround(logical * dpr));
         std::string error;
         if (!portableFonts[i].LoadFamily(cfg.present ? cfg.faceName : "Arial",
             i != FONT_NORMAL || (cfg.present && cfg.bold), cfg.present && cfg.italic, height,
