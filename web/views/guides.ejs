@@ -1,0 +1,196 @@
+<%- include('partials/site_head', { pageTitle, page }) %>
+<%
+  const guideDocsUrl = 'https://mu-linux.com/en/docs/';
+  const guideDiscordUrl = (typeof discordInviteUrl !== 'undefined' && discordInviteUrl) ? discordInviteUrl : '';
+  const guideRates = (typeof rates !== 'undefined' && rates) ? rates : {
+    baseExp: 75, itemDropRate: 65, moneyAmountDropRate: 5000,
+    zenMultiplier: 50, maxLevel: 400, resetLevel: 350, resetCostZen: 5000000,
+    resetLimit: 20, resetPoints: { DW: 300, DK: 350, FE: 350, MG: 400 }
+  };
+%>
+<div class="mzp-frame">
+  <div class="mzp-layout">
+    <%- include('partials/portal_sidebar_left') %>
+    <main id="mzp-main" class="mzp-main mzp-parchment">
+      <header class="mzp-page-head">
+        <p class="mzp-kicker">New Player Handbook</p>
+        <h1 class="mzp-page-title">Wiki &amp; Guides</h1>
+        <p class="mzp-lead">Starter Guide &amp; Rates for MUAZZAM Classic 0.97.57 Vanilla+ — live rules, reset calculator, and clearly marked in-game references.</p>
+      </header>
+
+      <nav class="mzp-actions" aria-label="Guide sections">
+        <a class="mzp-btn mzp-btn--ghost" href="#starter-guide">Starter Guide</a>
+        <a class="mzp-btn mzp-btn--ghost" href="#rates">Rates</a>
+        <a class="mzp-btn mzp-btn--ghost" href="#reset-calculator">Reset Calculator</a>
+        <a class="mzp-btn mzp-btn--ghost" href="#chaos-mix">Chaos Mix</a>
+        <a class="mzp-btn mzp-btn--ghost" href="#formulas">Formulas</a>
+      </nav>
+
+      <div class="mzp-guide-grid" id="starter-guide" style="margin-top: 22px;">
+        <article class="mzp-panel mzp-guide-card" aria-labelledby="mzp-starter-title">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title" id="mzp-starter-title">Starter Guide</h2>
+            <span class="mzp-badge">0.97.57</span>
+          </div>
+          <ol class="mzp-guide-steps">
+            <li>
+              <strong>Create your account</strong>
+              <span>Use <a href="/register">CREATE ACCOUNT</a>, or <a href="/login">LOGIN</a> if you already have one.</span>
+            </li>
+            <li>
+              <strong>Choose how to play</strong>
+              <span>Play instantly in a modern browser via <a href="/play">PLAY IN BROWSER</a> (WebGPU), or get the desktop client on <a href="/download">DOWNLOADS</a>.</span>
+            </li>
+            <li>
+              <strong>Enter the realm</strong>
+              <span>Server host: <code>classic.muazzam.online</code>. The realm is online 24/7 with no pay-to-win shop.</span>
+            </li>
+            <li>
+              <strong>Level up faster</strong>
+              <span>Base EXP is <strong><%= guideRates.baseExp %>x</strong> (<code>AddExperienceRate_AL0..3=75</code>). Press <kbd>F9</kbd> to toggle the MU Helper master switch (auto-attack, auto-potion, and auto-pickup are opt-in).</span>
+            </li>
+            <li>
+              <strong>Reset at Lv. 350</strong>
+              <span>Use <code>/reset</code> at level 350 with 5,000,000 Zen. The character returns to Lv. 1, stats reset, and you gain class points: DW 300, DK 350, FE 350, MG 400 per reset. Reset limit is <%= guideRates.resetLimit %>.</span>
+            </li>
+          </ol>
+          <p class="mzp-guide-note">Official documentation: <a href="<%= guideDocsUrl %>" target="_blank" rel="noopener noreferrer">mu-linux.com/en/docs/</a>.<% if (guideDiscordUrl) { %> Need help? Ask in <a href="<%= guideDiscordUrl %>" target="_blank" rel="noopener noreferrer">Discord</a> or search players on <a href="/players/search">PLAYER SEARCH</a>.<% } else { %> Search players on <a href="/players/search">PLAYER SEARCH</a>.<% } %></p>
+        </article>
+
+        <aside class="mzp-panel mzp-guide-facts" aria-labelledby="mzp-facts-title">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title" id="mzp-facts-title">Quick Facts</h2>
+          </div>
+          <dl class="mzp-fact-list">
+            <div><dt>Base EXP</dt><dd><%= guideRates.baseExp %>x</dd></div>
+            <div><dt>Max character level</dt><dd><%= guideRates.maxLevel %></dd></div>
+            <div><dt>Reset level</dt><dd><%= guideRates.resetLevel %></dd></div>
+            <div><dt>Reset cost</dt><dd>5,000,000 Zen</dd></div>
+            <div><dt>Reset cap</dt><dd>Limit <%= guideRates.resetLimit %></dd></div>
+            <div><dt>Zen rate</dt><dd><%= guideRates.zenMultiplier %>x Zen</dd></div>
+            <div><dt>Item drop</dt><dd>ItemDropRate=<%= guideRates.itemDropRate %></dd></div>
+            <div><dt>MU Helper</dt><dd>F9 master toggle</dd></div>
+          </dl>
+        </aside>
+      </div>
+
+      <section class="mzp-section" id="rates" aria-labelledby="mzp-rates-title">
+        <div class="mzp-panel">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title" id="mzp-rates-title">Rates &amp; Rules</h2>
+            <span class="mzp-badge">Live Config</span>
+          </div>
+          <p class="mzp-lead">Live values from <code>Common.dat</code> and <code>Command.dat</code> (checked 2026-12-28): <strong>75x</strong> base EXP, <strong>ItemDropRate=65</strong>, <strong>50x Zen</strong>, <strong>350 reset</strong> for <strong>5M Zen</strong> (5,000,000 Zen), <strong>DW 300, DK 350, FE 350, MG 400</strong>, and <strong>Limit 20</strong>.</p>
+          <dl class="mzp-rate-grid" style="margin-top: 12px;">
+            <div><dt>Base EXP</dt><dd><strong>75x</strong><small><code>AddExperienceRate_AL0..3=75</code></small></dd></div>
+            <div><dt>Item Drop Rate</dt><dd><strong>ItemDropRate=65</strong><small><code>ItemDropRate_AL0..3=65</code> — <code>rand % ItmRate &lt; ItemDropRate</code>; about <strong>~32.5%</strong> on common <code>ItmRate=200</code> monsters (65 / 200), varies by monster.</small></dd></div>
+            <div><dt>Zen amount</dt><dd><strong>50x Zen</strong><small><code>MoneyAmountDropRate_AL0..3=5000</code> (50&times; base Zen amount)</small></dd></div>
+            <div><dt>Max Level</dt><dd><strong>400</strong><small><code>MaxCharacterLevel=400</code></small></dd></div>
+            <div><dt>Reset Requirements</dt><dd><strong>350 reset &middot; 5M Zen</strong><small>Level 350 &middot; 5,000,000 Zen &middot; <code>CommandResetLevel_AL0..3=350</code> &middot; <code>CommandResetMoney_AL0..3=5000000</code></small></dd></div>
+            <div><dt>Reset Points</dt><dd><strong>DW 300, DK 350, FE 350, MG 400</strong><small>Per reset &middot; stats reset enabled (<code>CommandResetStat_AL0..3=1</code>)</small></dd></div>
+            <div><dt>Reset Cap</dt><dd><strong>Limit 20</strong><small><code>CommandResetLimit_AL0..3=20</code></small></dd></div>
+            <div><dt>Stat points per level</dt><dd><strong>5</strong><small>Magic Gladiator earns 7 &middot; <code>DWLevelUpPoint=5 &middot; DKLevelUpPoint=5 &middot; FELevelUpPoint=5 &middot; MGLevelUpPoint=7</code></small></dd></div>
+            <div><dt>Fair play</dt><dd><strong>No Pay-to-Win</strong><small>No gear shop, no stat boosts for sale; vanilla 0.97k items and wings.</small></dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="mzp-section" id="reset-calculator" aria-labelledby="mzp-calculator-title">
+        <div class="mzp-panel mzp-calculator" data-mzp-calculator
+             data-reset-cost="<%= guideRates.resetCostZen %>"
+             data-reset-limit="<%= guideRates.resetLimit %>"
+             data-points-dw="<%= guideRates.resetPoints.DW %>"
+             data-points-dk="<%= guideRates.resetPoints.DK %>"
+             data-points-fe="<%= guideRates.resetPoints.FE %>"
+             data-points-mg="<%= guideRates.resetPoints.MG %>">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title" id="mzp-calculator-title">Reset Calculator</h2>
+            <span class="mzp-badge">Interactive</span>
+          </div>
+          <p class="mzp-lead" style="margin-top: 0;">Estimate total reset bonus points and total Zen required. Pick a class and drag current resets from 0 to <%= guideRates.resetLimit %>.</p>
+          <div class="mzp-calc-grid">
+            <div class="mzp-calc-field">
+              <label for="mzp-reset-class">Class</label>
+              <select class="mzp-select" id="mzp-reset-class" name="reset_class">
+                <option value="DW" data-points="<%= guideRates.resetPoints.DW %>">Dark Wizard (DW) — +<%= guideRates.resetPoints.DW %> / reset</option>
+                <option value="DK" data-points="<%= guideRates.resetPoints.DK %>">Dark Knight (DK) — +<%= guideRates.resetPoints.DK %> / reset</option>
+                <option value="FE" data-points="<%= guideRates.resetPoints.FE %>">Fairy Elf (FE) — +<%= guideRates.resetPoints.FE %> / reset</option>
+                <option value="MG" data-points="<%= guideRates.resetPoints.MG %>">Magic Gladiator (MG) — +<%= guideRates.resetPoints.MG %> / reset</option>
+              </select>
+            </div>
+            <div class="mzp-calc-field">
+              <label for="mzp-reset-current">Current resets (0&ndash;<%= guideRates.resetLimit %>)</label>
+              <div class="mzp-calc-range-head">
+                <input class="mzp-range" id="mzp-reset-current" name="reset_current" type="range" min="0" max="<%= guideRates.resetLimit %>" step="1" value="0">
+                <output id="mzp-reset-current-out" for="mzp-reset-current">0</output>
+              </div>
+            </div>
+          </div>
+          <div class="mzp-calc-results" aria-live="polite">
+            <div class="mzp-calc-result">
+              <span class="mzp-calc-result__label">Total bonus points</span>
+              <strong data-mzp-reset-points>0</strong>
+            </div>
+            <div class="mzp-calc-result">
+              <span class="mzp-calc-result__label">Total Zen cost</span>
+              <strong data-mzp-reset-zen>0</strong>
+            </div>
+          </div>
+          <p class="mzp-calc-formula" data-mzp-reset-formula>Per-reset bonus: +<%= guideRates.resetPoints.DW %> points &middot; Cost per reset: 5,000,000 Zen &middot; Cap: <%= guideRates.resetLimit %> resets.</p>
+          <noscript><p class="mzp-meta-note">Enable JavaScript to use the interactive calculator; the rates table lists the verified per-reset values.</p></noscript>
+        </div>
+      </section>
+
+      <section class="mzp-section" id="chaos-mix" aria-labelledby="mzp-chaos-title">
+        <div class="mzp-panel">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title" id="mzp-chaos-title">Chaos Mix Reference</h2>
+            <span class="mzp-badge mzp-badge--verify">Verify In-Game</span>
+          </div>
+          <div class="mzp-verify-note">
+            <span aria-hidden="true">!</span>
+            <span><strong>Live verification required:</strong> reference values below were read from <code>GameServerInfo - ChaosMix.dat</code> in the repository. The live server config can change through admin edits, so confirm the Chaos Goblin menu, ingredients, and rates in-game before committing materials.</span>
+          </div>
+          <div class="mzp-table-wrap">
+            <table class="mzp-chaos-table">
+              <thead>
+                <tr><th scope="col">Mix</th><th scope="col">Base success rate</th><th scope="col">Cost</th><th scope="col">Status</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Chaos Item Mix</td><td>Variable: total sell price / 20000</td><td>Variable: rate &times; 10,000</td><td>Verify in-game</td></tr>
+                <tr><td>Devil Square Entry 1&ndash;4</td><td>80%</td><td>100,000 / 110,000&ndash;200,000 / 400,000 / 700,000 Zen</td><td>Verify in-game</td></tr>
+                <tr><td>+10 / +11 Upgrade</td><td>60% (+20% with Luck)</td><td>2,000,000 / 4,000,000 Zen</td><td>Verify in-game</td></tr>
+                <tr><td>Dinorant Mix</td><td>70%</td><td>500,000 Zen</td><td>Verify in-game</td></tr>
+                <tr><td>Fruit Mix</td><td>90%</td><td>3,000,000 Zen</td><td>Verify in-game</td></tr>
+                <tr><td>Wing 1 Mix</td><td>Variable: total sell price / 20000</td><td>Variable: rate &times; 10,000</td><td>Verify in-game</td></tr>
+                <tr><td>Wing 2 Mix</td><td>Variable: wing sell price based</td><td>5,000,000 Zen</td><td>Verify in-game</td></tr>
+                <tr><td>Blood Castle Entry 1&ndash;6</td><td>80%</td><td>50,000 / 80,000 / 150,000 / 250,000 / 400,000 / 600,000 Zen</td><td>Verify in-game</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mzp-meta-note">Custom recipes in <code>Data/ChaosMix/Recipes.toml</code> are not listed here; inspect the Chaos Goblin in-game for the active recipe list.</p>
+        </div>
+      </section>
+
+      <section class="mzp-section" id="formulas" aria-labelledby="mzp-formulas-title">
+        <div class="mzp-panel">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title" id="mzp-formulas-title">Formula Reference</h2>
+            <span class="mzp-badge">Live Config</span>
+          </div>
+          <ul class="mzp-formula-list">
+            <li><strong>Item drop roll:</strong> <code>rand % ItmRate &lt; ItemDropRate</code> with <code>ItemDropRate=65</code>. On a monster with <code>ItmRate=200</code> this is 65 / 200 = <strong>~32.5%</strong>; actual odds vary by monster <code>ItmRate</code>.</li>
+            <li><strong>Zen drop:</strong> <code>MoneyAmountDropRate=5000</code> scales base Zen by <strong>50x</strong>.</li>
+            <li><strong>Reset bonus:</strong> <code>resets &times; class points</code> — DW 300, DK 350, FE 350, MG 400 per reset; cap <strong>Limit 20</strong>.</li>
+            <li><strong>Reset cost:</strong> <code>resets &times; 5,000,000 Zen</code> (5M Zen per reset); requires Lv. 350.</li>
+            <li><strong>Stat points per level:</strong> 5 for DW, DK, FE; 7 for MG. Max character level: 400.</li>
+            <li><strong>MU Helper:</strong> <kbd>F9</kbd> toggles the master switch; auto-attack, auto-potion, and auto-pickup are opt-in.</li>
+          </ul>
+          <p class="mzp-meta-note">Chaos Mix success rates depend on live server config — verify them in-game (see <a href="#chaos-mix">Chaos Mix Reference</a>).</p>
+        </div>
+      </section>
+    </main>
+    <%- include('partials/portal_sidebar_right') %>
+  </div>
+</div>
+<%- include('partials/site_footer') %>

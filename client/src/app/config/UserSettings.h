@@ -197,6 +197,15 @@ public:
     int GetEnableMusic() const { return m_EnableMusic; }
     int GetSoundLevel()  const { return m_SoundLevel; }
     int GetMusicLevel()  const { return m_MusicLevel; }
+    // [Sound] EnableSound / EnableMusic: se aplican en caliente y se guardan.
+    void SetEnableSound(bool enabled);
+    void SetEnableMusic(bool enabled);
+    // [Helper]: MU Helper del cliente (todos apagados por defecto; F9 master).
+    bool GetHelperAutoAttack() const { return m_HelperAutoAttack != 0; }
+    bool GetHelperAutoPotion() const { return m_HelperAutoPotion != 0; }
+    bool GetHelperAutoPickup() const { return m_HelperAutoPickup != 0; }
+    int  GetHelperHpPercent() const { return m_HelperHpPercent; }
+    int  GetHelperMpPercent() const { return m_HelperMpPercent; }
     bool GetDeleteHealthBar() const { return m_Antilag[ANTILAG_HEALTH_BAR]; }
     bool GetAntilag(eAntilag option) const { return m_Antilag[option]; }
     void SetAntilag(eAntilag option, bool enabled);
@@ -270,6 +279,11 @@ private:
     int  m_EnableMusic = -1;
     int  m_SoundLevel  = -1;
     int  m_MusicLevel  = -1;
+    int  m_HelperAutoAttack = 0;
+    int  m_HelperAutoPotion = 0;
+    int  m_HelperAutoPickup = 0;
+    int  m_HelperHpPercent = 60;
+    int  m_HelperMpPercent = 50;
     bool m_Antilag[MAX_ANTILAG] = {};
     bool m_PvPWithoutControl = false;
     int  m_Language = USER_LANG_DEFAULT;

@@ -8,6 +8,8 @@ namespace WebPage {
 #ifdef __EMSCRIPTEN__
 // Tamaño disponible en la página, en píxeles CSS (con un mínimo jugable).
 void Size(DWORD& width, DWORD& height);
+// Píxeles de pantalla por píxel CSS (window.devicePixelRatio, siempre >= 1).
+double DevicePixelRatio();
 // Una vez por frame: si la página cambió de tamaño (y se quedó quieta un
 // momento), la ventana del juego pasa a ese tamaño.
 void Tick();
@@ -31,5 +33,6 @@ void Exited();
 constexpr bool IsWeb() { return false; }
 inline bool DetectedTouch() { return false; }
 inline bool IsTouch() { return false; }
+inline double DevicePixelRatio() { return 1.0; }
 #endif
 }

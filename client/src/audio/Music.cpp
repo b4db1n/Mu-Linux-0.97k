@@ -19,7 +19,10 @@ void CSound::StopTrack(const char* Name, int bEnforce)
 {
     if (Name == NULL) return;   // guard del port: la tabla de nombres puede venir vacía
 
-    if ((m_MusicEnabled || bEnforce) && m_CurrentTrack[0] && strcmp(Name, m_CurrentTrack) == 0)
+    // Aunque la música esté apagada, soltar el tema evita que al volver a
+    // prenderla suene el de un mapa anterior.
+    (void)bEnforce;
+    if (m_CurrentTrack[0] && strcmp(Name, m_CurrentTrack) == 0)
     {
         StopMusic();
         m_CurrentTrack[0] = 0;

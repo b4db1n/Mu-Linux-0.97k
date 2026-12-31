@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MUAZZAM Classic crest">
+  <defs>
+    <linearGradient id="mzp-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d9b466"/>
+      <stop offset="0.5" stop-color="#8f6f35"/>
+      <stop offset="1" stop-color="#5c4520"/>
+    </linearGradient>
+    <radialGradient id="mzp-gem" cx="42%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#cfeaff"/>
+      <stop offset="0.4" stop-color="#3fa9ff"/>
+      <stop offset="1" stop-color="#10335c"/>
+    </radialGradient>
+  </defs>
+  <path d="M32 2.8 57.2 13.8V31.6c0 12.8-10.5 23-25.2 29.6C17.3 54.6 6.8 44.4 6.8 31.6V13.8Z" fill="#111318" stroke="url(#mzp-gold)" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M32 7.8 52.2 17v14.6c0 10.9-8.8 19.5-20.2 25.1-11.4-5.6-20.2-14.2-20.2-25.1V17Z" fill="none" stroke="#8f6f35" stroke-width="1.1"/>
+  <path d="M12 25.6h6.8l-3-3.7M12 25.6l3.8 3.7M52 25.6h-6.8l3-3.7M52 25.6l-3.8 3.7" fill="none" stroke="#d9b466" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 12.6 41.2 25.8 32 38.8 22.8 25.8Z" fill="url(#mzp-gem)" stroke="#d9b466" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M32 12.6v26.2M22.8 25.8h18.4" stroke="#e8dec8" stroke-opacity="0.5" stroke-width="0.9"/>
+  <path d="M25.5 45.3 32 49.2l6.5-3.9" fill="none" stroke="url(#mzp-gold)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="42.2" r="1.4" fill="#d9b466"/>
+</svg>

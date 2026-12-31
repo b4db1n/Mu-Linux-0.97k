@@ -1,0 +1,78 @@
+<%- include('partials/site_head', { pageTitle, page }) %>
+<div class="mzp-frame">
+  <div class="mzp-layout">
+    <%- include('partials/portal_sidebar_left') %>
+    <main id="mzp-main" class="mzp-main mzp-parchment mzp-page">
+      <header class="mzp-page-head">
+        <p class="mzp-kicker">Realm Directory</p>
+        <h1 class="mzp-page-title">Player Search</h1>
+        <p class="mzp-lead">Search real MUAZZAM Classic characters by name — class, level, resets, guild, live online status, and a link to each character profile.</p>
+      </header>
+
+      <section class="mzp-panel mzp-search-panel" aria-label="Search players">
+        <form class="mzp-search-form" method="get" action="/players/search" role="search">
+          <label class="mzp-sr-only" for="mzp-player-q">Character name</label>
+          <input class="mzp-input" id="mzp-player-q" name="q" type="search" value="<%= query %>" maxlength="20" placeholder="Enter a character name…" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="search" spellcheck="false">
+          <button class="mzp-btn mzp-btn--primary" type="submit">
+            <span class="mzp-btn__label">SEARCH</span>
+            <span class="mzp-btn__spinner" aria-hidden="true"></span>
+          </button>
+        </form>
+        <div class="mzp-loading-state" data-mzp-search-loading role="status" aria-live="polite" hidden>
+          <span class="mzp-loading-dot" aria-hidden="true"></span>
+          <span>Searching the realm&hellip;</span>
+        </div>
+      </section>
+
+      <% if (!query) { %>
+        <section class="mzp-panel" aria-label="Search prompt">
+          <div class="mzp-empty-state">
+            <span class="mzp-empty-state__mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="8"></circle><path d="m20 20 7 7"></path></svg>
+            </span>
+            <p class="mzp-empty-state__title">Search the realm</p>
+            <p>Enter a character name above to see real class, level, resets, guild and online status.</p>
+          </div>
+        </section>
+      <% } else if (!results || results.length === 0) { %>
+        <section class="mzp-panel" aria-label="No search results">
+          <div class="mzp-empty-state">
+            <span class="mzp-empty-state__mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="8"></circle><path d="m20 20 7 7"></path></svg>
+            </span>
+            <p class="mzp-empty-state__title">No characters found</p>
+            <p>No characters match "<%= query %>". Check the spelling and try again.</p>
+          </div>
+        </section>
+      <% } else { %>
+        <section class="mzp-panel mzp-results-panel" aria-labelledby="mzp-results-title">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title" id="mzp-results-title">Results</h2>
+            <span class="mzp-badge"><%= results.length %> FOUND</span>
+          </div>
+          <ul class="mzp-player-list">
+            <% results.forEach(function(row) { %>
+              <li class="mzp-player-row">
+                <div class="mzp-player-main">
+                  <img class="mzp-player-class-icon" src="<%= row.ClassIcon %>" alt="" width="34" height="34" loading="lazy">
+                  <div class="mzp-player-identity">
+                    <a class="mzp-player-name" href="/character/<%= encodeURIComponent(row.Name) %>"><%= row.Name %></a>
+                    <span class="mzp-player-class"><%= row.ClassName %></span>
+                  </div>
+                </div>
+                <dl class="mzp-player-stats">
+                  <div><dt>Level</dt><dd><%= row.Level %></dd></div>
+                  <div><dt>Resets</dt><dd><%= row.Resets %></dd></div>
+                  <div><dt>Guild</dt><dd><%= row.GuildName || 'No guild' %></dd></div>
+                  <div><dt>Status</dt><dd class="mzp-player-status <%= row.isOnline ? 'is-online' : 'is-offline' %>"><span class="mzp-status-dot" aria-hidden="true"></span><%= row.isOnline ? 'Online' : 'Offline' %></dd></div>
+                </dl>
+              </li>
+            <% }); %>
+          </ul>
+        </section>
+      <% } %>
+    </main>
+    <%- include('partials/portal_sidebar_right') %>
+  </div>
+</div>
+<%- include('partials/site_footer') %>

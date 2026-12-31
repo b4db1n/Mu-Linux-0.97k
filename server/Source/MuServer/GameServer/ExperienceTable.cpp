@@ -79,40 +79,5 @@ void CExperienceTable::Load(const char* path)
 
 int CExperienceTable::GetExperienceRate(LPOBJ lpObj)
 {
-	for (std::vector<EXPERIENCE_TABLE_INFO>::iterator it = this->m_ExperienceTableInfo.begin(); it != this->m_ExperienceTableInfo.end(); it++)
-	{
-		if (it->MinLevel != -1 && it->MinLevel > lpObj->Level)
-		{
-			continue;
-		}
-
-		if (it->MaxLevel != -1 && it->MaxLevel < lpObj->Level)
-		{
-			continue;
-		}
-
-		if (it->MinReset != -1 && it->MinReset > lpObj->Reset)
-		{
-			continue;
-		}
-
-		if (it->MaxReset != -1 && it->MaxReset < lpObj->Reset)
-		{
-			continue;
-		}
-
-		if (it->MinGrandReset != -1 && it->MinGrandReset > lpObj->GrandReset)
-		{
-			continue;
-		}
-
-		if (it->MaxGrandReset != -1 && it->MaxGrandReset < lpObj->GrandReset)
-		{
-			continue;
-		}
-
-		return it->ExperienceRate;
-	}
-
-	return 100;
+	return ExperienceTableMath::GetExperienceRate(this->m_ExperienceTableInfo, lpObj->Level, lpObj->Reset, lpObj->GrandReset);
 }

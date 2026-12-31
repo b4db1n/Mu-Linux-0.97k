@@ -1,15 +1,9 @@
 #pragma once
 
 #include "User.h"
+#include "ResetTableMath.h"
 
-struct RESET_TABLE_INFO
-{
-	int MinReset;
-	int MaxReset;
-	int Level[MAX_ACCOUNT_LEVEL];
-	int Money[MAX_ACCOUNT_LEVEL];
-	int Point[MAX_ACCOUNT_LEVEL];
-};
+static_assert(MAX_ACCOUNT_LEVEL == RESET_TABLE_ACCOUNT_LEVELS, "ResetTableMath account levels");
 
 class CResetTable
 {

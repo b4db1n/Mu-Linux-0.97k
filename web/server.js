@@ -40,6 +40,8 @@ const mapFoldersLib = require('./lib/map-folders');
 const muGuard = require('./lib/mu-guard');
 const playGateway = require('./lib/play-gateway');
 const playTicket = require('./lib/play-ticket');
+const portalV4 = require('./lib/portal-v4');
+const portalV5 = require('./lib/portal-v5');
 
 // Se pone en true cuando ensureSchema confirma que memb__pwd tiene 60 bytes.
 let passwordColumnWide = false;
@@ -109,6 +111,10 @@ const geoEnabled = isGeoEnabled();
 const acquisitionEnabled = envOn(process.env.ACQUISITION_TRACKING);
 const rankingsResetsFirst = envOn(process.env.RANKINGS_RESETS_FIRST);
 const turnstileRequired = envOn(TURNSTILE_REQUIRED) || String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+const DISCORD_INVITE_URL = (() => {
+  const value = String(process.env.DISCORD_INVITE_URL || '').trim();
+  return /^https:\/\/(?:discord\.gg\/[A-Za-z0-9-]+|discord\.com\/invite\/[A-Za-z0-9-]+)$/.test(value) ? value : '';
+})();
 if (Boolean(TURNSTILE_SITE_KEY) !== Boolean(TURNSTILE_SECRET_KEY)) {
   console.warn('mu-web: TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be configured together');
 }
@@ -142,11 +148,15 @@ const pool = mysql.createPool({
 
 const sessionStore = new MySQLStore({}, pool);
 
-// Versión web del cliente (lib/play-files.js).  Antes de helmet, que pondría su
-// CSP (sin wasm ni hilos), y del tope por IP: al jugar se bajan miles de
-// archivos.
-const playFiles = require('./lib/play-files').router(process.env.MU_WEB_CLIENT_DIR);
-if (playFiles) app.use('/jugar', playFiles);
+// Versión web del cliente (lib/play-files.js).  Vive en /play/game/ para no
+// chocar con /play (puerta de entrada), /play/ws ni /play/ticket.  Antes de
+// helmet, que pondría su CSP (sin wasm ni hilos), y del tope por IP: al jugar
+// se bajan miles de archivos.
+const playFilesModule = require('./lib/play-files');
+const playFiles = playFilesModule.router(process.env.MU_WEB_CLIENT_DIR);
+// Los enlaces viejos /jugar... redirigen con 301 al nuevo /play/game/.
+app.use('/jugar', playFilesModule.legacyRedirect('/jugar', '/play/game/'));
+if (playFiles) app.use('/play/game', playFiles);
 
 // CSP: los scripts y estilos son externos; script-src-attr y style-src-attr
 // bloquean handlers y atributos style inline. Las noticias HTML se normalizan a
@@ -904,6 +914,37 @@ async function fetchPlayersOnline() {
   }
 }
 
+async function fetchPortalTopPlayers(limit = 5) {
+  const numericLimit = Number(limit);
+  const safeLimit = Number.isFinite(numericLimit) ? Math.min(10, Math.max(1, Math.trunc(numericLimit))) : 5;
+  try {
+    const [ranking] = await pool.query(
+      `SELECT Name, cLevel, ResetCount, GrandResetCount, Class
+       FROM \`Character\`
+       WHERE Class IN (${ACTIVE_CLASSES.map(() => '?').join(',')})
+       ORDER BY GrandResetCount DESC, ResetCount DESC, cLevel DESC, Experience DESC
+       LIMIT ${safeLimit}`,
+      ACTIVE_CLASSES
+    );
+    return ranking.map((row) => ({
+      ...row,
+      ClassName: getClassName(row.Class),
+      ClassIcon: getClassIcon(row.Class)
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function buildPortalChrome(now = new Date()) {
+  const [playersOnline, portalTopPlayers] = await Promise.all([fetchPlayersOnline(), fetchPortalTopPlayers()]);
+  return {
+    playersOnline,
+    portalTopPlayers,
+    serverClockBaku: portalV4.bakuClock(now)
+  };
+}
+
 async function ensureSchema() {
   await ensureSettings(pool);
   await siteInfo.ensureSiteInfo(pool);
@@ -1052,6 +1093,7 @@ app.use((req, res, next) => {
   res.locals.session = req.session;
   // Versión web del cliente publicada: el menú muestra "Jugar".
   res.locals.playEnabled = !!playFiles;
+  res.locals.discordInviteUrl = DISCORD_INVITE_URL;
   // "play": el login o el registro se abrieron desde Jugar y vuelven al juego.
   const nextPage = (req.body && req.body.next) || req.query.next;
   res.locals.next = nextPage === 'play' && playFiles ? 'play' : '';
@@ -1184,19 +1226,7 @@ app.get('/', async (req, res) => {
     excerpt: makeExcerpt(row.body),
     featuredImage: Number(row.body_is_html) === 1 ? extractFirstImage(newsBodyForDisplay(row)) : ''
   }));
-  const [ranking] = await pool.query(
-    `SELECT Name, cLevel, ResetCount, GrandResetCount, Class
-     FROM \`Character\`
-     WHERE Class IN (${ACTIVE_CLASSES.map(() => '?').join(',')})
-     ORDER BY GrandResetCount DESC, ResetCount DESC, cLevel DESC, Experience DESC
-     LIMIT 10`,
-    ACTIVE_CLASSES
-  );
-  const rankingView = ranking.map((row) => ({
-    ...row,
-    ClassName: getClassName(row.Class),
-    ClassIcon: getClassIcon(row.Class)
-  }));
+  const rankingView = await fetchPortalTopPlayers(10);
   const playersOnline = await fetchPlayersOnline();
   const timeOptions = resolvedTimeZone
     ? { hour12: false, timeZone: resolvedTimeZone }
@@ -1220,8 +1250,23 @@ app.get('/', async (req, res) => {
       remainingSeconds: diffSeconds
     };
   }).filter(Boolean);
+  const serverClockBaku = portalV4.bakuClock(now);
 
-  res.render('home', { news, ranking: rankingView, playersOnline, serverTime, events, page: 'home', pageTitle: `${res.locals.appName} - ${res.locals.t('Inicio')}` });
+  res.render('home', {
+    news,
+    ranking: rankingView,
+    playersOnline,
+    portalTopPlayers: rankingView,
+    serverTime,
+    events,
+    serverClockBaku,
+    portalTips: portalV4.PORTAL_TIPS,
+    classProfiles: portalV5.CLASS_PROFILES,
+    patchTimeline: portalV5.PATCH_TIMELINE,
+    rates: portalV4.LIVE_RATES,
+    page: 'home',
+    pageTitle: `${res.locals.appName} - ${res.locals.t('Inicio')}`
+  });
 });
 
 app.get('/register', (req, res) => {
@@ -1370,7 +1415,7 @@ app.post('/login', authLimiter, async (req, res, next) => {
   } catch (err) {
     return next(err);
   }
-  return res.redirect(res.locals.next ? '/jugar/' : '/account');
+  return res.redirect(res.locals.next ? '/play/game/' : '/account');
 });
 
 app.post('/login/code', authLimiter, async (req, res, next) => {
@@ -1390,7 +1435,7 @@ app.post('/login/code', authLimiter, async (req, res, next) => {
   } catch (err) {
     return next(err);
   }
-  return res.redirect(pending.next ? '/jugar/' : '/account');
+  return res.redirect(pending.next ? '/play/game/' : '/account');
 });
 
 // Recuperar la contraseña con la secundaria (o el código de la app).
@@ -1432,7 +1477,7 @@ app.post('/recover', authLimiter, async (req, res) => {
 // si tiene cuenta (ingresar o registrarse) y después vuelve acá.
 app.get('/play', (req, res) => {
   if (!playFiles) return res.redirect('/');
-  if (req.session.user) return res.redirect('/jugar/');
+  if (req.session.user) return res.redirect('/play/game/');
   return res.render('play', { page: 'play', pageTitle: `${res.locals.appName} - ${res.locals.t('Jugar')}` });
 });
 
@@ -2101,6 +2146,125 @@ app.get('/rankings', async (req, res) => {
     page: 'rankings',
     pageTitle: `${res.locals.appName} - ${res.locals.t('Rankings')}`
   });
+});
+
+app.get('/players/search', async (req, res) => {
+  const query = portalV4.normalizePlayerQuery(req.query.q);
+  let results = [];
+  if (query !== '') {
+    const pattern = `%${portalV4.escapeLike(query)}%`;
+    const [rows] = await pool.query(
+      `SELECT c.Name, c.cLevel, c.ResetCount, c.GrandResetCount, c.Class,
+              COALESCE(gm.G_Name, '') AS GuildName,
+              COALESCE(ms.ConnectStat, 0) AS ConnectStat,
+              ac.GameIDC
+       FROM \`Character\` c
+       LEFT JOIN GuildMember gm ON gm.Name = c.Name
+       LEFT JOIN MEMB_STAT ms ON ms.memb___id = c.AccountID
+       LEFT JOIN AccountCharacter ac ON ac.Id = c.AccountID
+       WHERE c.Name LIKE ? AND c.Class IN (${ACTIVE_CLASSES.map(() => '?').join(',')})
+       ORDER BY c.cLevel DESC, c.ResetCount DESC, c.Name ASC
+       LIMIT 50`,
+      [pattern, ...ACTIVE_CLASSES]
+    );
+    results = rows.map((row) => ({
+      Name: row.Name,
+      ClassName: getClassName(row.Class),
+      ClassIcon: getClassIcon(row.Class),
+      Level: row.cLevel,
+      Resets: row.ResetCount,
+      GrandResets: row.GrandResetCount,
+      GuildName: row.GuildName || '',
+      isOnline: isCharacterPlaying(row.ConnectStat, row.GameIDC, row.Name)
+    }));
+  }
+  const portalChrome = await buildPortalChrome();
+  return res.render('players_search', {
+    ...portalChrome,
+    query,
+    results,
+    page: 'players',
+    pageTitle: `${res.locals.appName} - Player Search`
+  });
+});
+
+app.get('/character/:name', async (req, res) => {
+  const rawName = String(req.params.name || '').trim();
+  const validName = portalV5.validateCharacterName(rawName);
+  let publicCharacter = null;
+  if (validName) {
+    const [rows] = await pool.query(
+      `SELECT c.Name, c.cLevel, c.ResetCount, c.GrandResetCount, c.Class,
+              c.Strength, c.Dexterity, c.Vitality, c.Energy, c.MapNumber, c.Inventory,
+              COALESCE(gm.G_Name, '') AS GuildName,
+              COALESCE(ms.ConnectStat, 0) AS ConnectStat,
+              ac.GameIDC
+       FROM \`Character\` c
+       LEFT JOIN GuildMember gm ON gm.Name = c.Name
+       LEFT JOIN MEMB_STAT ms ON ms.memb___id = c.AccountID
+       LEFT JOIN AccountCharacter ac ON ac.Id = c.AccountID
+       WHERE c.Name = ?
+       LIMIT 1`,
+      [rawName]
+    );
+    if (rows[0]) {
+      const { map: itemDefsMap } = await getItemDefs();
+      publicCharacter = portalV5.buildPublicCharacter(rows[0], {
+        itemDefsMap,
+        getClassName,
+        getClassIcon,
+        getMapName,
+        isCharacterPlaying
+      });
+    }
+  }
+  const portalChrome = await buildPortalChrome();
+  if (!publicCharacter) {
+    return res.status(404).render('character_profile', {
+      ...portalChrome,
+      notFound: true,
+      queryName: portalV5.safeCharacterLabel(rawName),
+      character: null,
+      page: 'character',
+      pageTitle: `${res.locals.appName} - Character Not Found`
+    });
+  }
+  return res.render('character_profile', {
+    ...portalChrome,
+    notFound: false,
+    queryName: publicCharacter.name,
+    character: publicCharacter,
+    page: 'character',
+    pageTitle: `${res.locals.appName} - ${publicCharacter.name}`
+  });
+});
+
+app.get('/market', async (req, res) => {
+  const portalChrome = await buildPortalChrome();
+  return res.render('market', {
+    ...portalChrome,
+    rates: portalV4.LIVE_RATES,
+    page: 'market',
+    pageTitle: `${res.locals.appName} - Market`
+  });
+});
+
+app.get('/guides', async (req, res) => {
+  const portalChrome = await buildPortalChrome();
+  return res.render('guides', {
+    ...portalChrome,
+    rates: portalV4.LIVE_RATES,
+    page: 'guides',
+    pageTitle: `${res.locals.appName} - Wiki & Guides`
+  });
+});
+
+app.get('/wiki', (req, res) => {
+  return res.redirect(301, '/guides');
+});
+
+app.get('/rates', (req, res) => {
+  return res.redirect(301, '/guides#rates');
 });
 
 app.get('/download', (req, res) => {

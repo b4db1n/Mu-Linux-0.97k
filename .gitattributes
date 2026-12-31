@@ -7,3 +7,6 @@
 client/bin/Client/Content/** eol=lf
 *.cmd text eol=crlf
 *.bat text eol=crlf
+# Upstream OFL license texts are verbatim; do not flag their trailing spaces.
+web/public/themes/muazzam/fonts/OFL-Cinzel.txt -whitespace
+web/public/themes/muazzam/fonts/OFL-NotoSans.txt -whitespace

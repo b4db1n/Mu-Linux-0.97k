@@ -1,0 +1,81 @@
+<%- include('partials/site_head', { pageTitle, page }) %>
+<%
+  const marketDiscord = (typeof discordInviteUrl !== 'undefined' && discordInviteUrl) ? discordInviteUrl : '';
+%>
+<div class="mzp-frame">
+  <div class="mzp-layout">
+    <%- include('partials/portal_sidebar_left') %>
+    <main id="mzp-main" class="mzp-main mzp-parchment">
+      <header class="mzp-page-head">
+        <p class="mzp-kicker">Player-to-player exchange</p>
+        <h1 class="mzp-page-title">Market</h1>
+        <p class="mzp-lead">A player-to-player trade board for MUAZZAM Classic. No shop, no pay-to-win — players trade items and Zen with each other in-game<% if (marketDiscord) { %>, and organize deals in Discord<% } %>.</p>
+      </header>
+      <% if (!marketDiscord) { %><p class="mzp-meta-note">The community Discord invite is not configured yet; trade channels are unavailable.</p><% } %>
+
+      <div class="mzp-market-grid">
+        <section class="mzp-market-card" aria-labelledby="mzp-selling-title">
+          <span class="mzp-channel-tag">#selling</span>
+          <h2 id="mzp-selling-title">Selling an item?</h2>
+          <p>Post your item, stats, and asking price in the <strong>#selling</strong> channel. Keep listings honest and meet your buyer in-game to complete the trade with Zen.</p>
+          <% if (marketDiscord) { %><a class="mzp-btn mzp-btn--primary" href="<%= marketDiscord %>" target="_blank" rel="noopener noreferrer">Open #selling on Discord</a><% } %>
+        </section>
+
+        <section class="mzp-market-card" aria-labelledby="mzp-buying-title">
+          <span class="mzp-channel-tag">#buying</span>
+          <h2 id="mzp-buying-title">Buying an item?</h2>
+          <p>Tell sellers what you need and your budget in the <strong>#buying</strong> channel. Confirm the character and item in-game before opening the trade window.</p>
+          <% if (marketDiscord) { %><a class="mzp-btn mzp-btn--primary" href="<%= marketDiscord %>" target="_blank" rel="noopener noreferrer">Open #buying on Discord</a><% } %>
+        </section>
+      </div>
+
+      <section class="mzp-section" aria-labelledby="mzp-market-how-title">
+        <div class="mzp-panel">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title" id="mzp-market-how-title">How P2P trading works</h2>
+            <span class="mzp-badge">Market v1</span>
+          </div>
+          <ol class="mzp-steps">
+            <li><strong>Post in Discord.</strong> <% if (marketDiscord) { %>Use <a href="<%= marketDiscord %>" target="_blank" rel="noopener noreferrer">the community Discord</a> &rarr; <strong>#selling</strong> or <strong>#buying</strong>. Include the item, character name, and price in Zen.<% } else { %>The community Discord invite is not configured yet; <strong>#selling</strong> and <strong>#buying</strong> listings are unavailable until it is set.<% } %></li>
+            <li><strong>Agree in the channel.</strong> Keep negotiation in the public Discord channel so other players can see the deal and reputation stays visible.</li>
+            <li><strong>Meet in-game.</strong> Log into <a href="/play/game/">/play/game/</a> or the desktop client, meet in a safe town zone, and use the in-game trade window.</li>
+            <li><strong>Exchange item for Zen.</strong> Check the item, quantity, and Zen in the trade window carefully before both players confirm. There is no escrow and no middleman service.</li>
+          </ol>
+          <p class="mzp-market-note">Market v1 is a Discord-linked board only. This page stores no accounts, listings, orders, or payments — nobody can buy items from this website.</p>
+        </div>
+      </section>
+
+      <section class="mzp-section" aria-labelledby="mzp-market-safety-title">
+        <div class="mzp-panel">
+          <div class="mzp-panel-head">
+            <h2 class="mzp-panel-title" id="mzp-market-safety-title">Safety rules</h2>
+            <span class="mzp-badge">Read before trading</span>
+          </div>
+          <ul class="mzp-safety-list">
+            <li><strong>Never share your account password, secondary password, backup codes, or email codes.</strong> No staff member needs them to complete a trade.</li>
+            <li><strong>No real-money trading or paid services.</strong> MUAZZAM Classic is No Pay-to-Win; trade only in-game items and Zen.</li>
+            <li><strong>Check the character first.</strong> Search the name on <a href="/players/search">Player Search</a> or open <code>/character/&lt;name&gt;</code> to confirm class, level, and guild.</li>
+            <li><strong>Use the in-game trade window only.</strong> Do not drop items on the ground for a stranger, and do not use external middlemen or escrow links.</li>
+            <li><strong>Verify before confirming.</strong> Re-open the trade window if anything changes; screenshot your agreement if a deal is large.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="mzp-section">
+        <div class="mzp-panel mzp-support-panel">
+          <div>
+            <p class="mzp-kicker">Rules &amp; rates</p>
+            <h2 class="mzp-section-title">Know what your items are worth</h2>
+            <p class="mzp-lead">Check live rates, reset rules, and the item drop formula before you negotiate.</p>
+          </div>
+          <div class="mzp-support-links">
+            <a class="mzp-btn" href="/guides#rates">RATES &amp; RULES</a>
+            <% if (marketDiscord) { %><a class="mzp-btn mzp-btn--primary" href="<%= marketDiscord %>" target="_blank" rel="noopener noreferrer">JOIN DISCORD</a><% } %>
+          </div>
+        </div>
+      </section>
+    </main>
+    <%- include('partials/portal_sidebar_right') %>
+  </div>
+</div>
+<%- include('partials/site_footer') %>

@@ -204,7 +204,9 @@ const char* const English[] = {
     "Someone has no room for the other's bet",
     "Duel request sent",
     "Leave",
-    "Duel Arena"
+    "Duel Arena",
+    "Enable Sound",
+    "Enable Music"
 };
 constexpr size_t Count = (size_t)ClientTextId::Count;
 static_assert(sizeof(English) / sizeof(English[0]) == Count, "Faltan textos en inglés");
@@ -321,6 +323,8 @@ const char* MenuFallback(ClientTextId id, int language)
         { ClientTextId::UnderwaterNoWobble, "Sin ondulaci\xC3\xB3n", "Sem ondula\xC3\xA7\xC3\xA3o" },
         { ClientTextId::WorldWater, "Agua mejorada", "\xC3\x81gua melhorada" },
         { ClientTextId::MountAsPet, "Monturas como pet en zona segura", "Montarias como pet na zona segura" },
+        { ClientTextId::EnableSound, "Activar sonido", "Ativar som" },
+        { ClientTextId::EnableMusic, "Activar m\xC3\xBAsica", "Ativar m\xC3\xBAsica" },
         { ClientTextId::BuffTimeLeft, "Tiempo restante: %s", "Tempo restante: %s" },
         { ClientTextId::BuffCaster, "Lanzado por: %s", "Lan\xC3\xA7" "ado por: %s" },
         { ClientTextId::BuffDamage, "Da\xC3\xB1" "o +%d", "Dano +%d" },

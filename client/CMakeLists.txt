@@ -86,6 +86,7 @@ set(MU_SOURCES
     src/game/core/HeroVitals.cpp
     src/game/core/AutoWalk.cpp
     src/game/core/Player_InputTick.cpp
+    src/game/helper/Helper.cpp
     src/render/Render_Frame.cpp
     src/net/Net_Process.cpp
     src/app/config/Config_Load.cpp
@@ -553,6 +554,8 @@ set(MU_HEADERS
     src/render/InventoryPoseTable.h
     src/game/core/MapInfoTable.h
     src/game/core/HeroVitals.h
+    src/game/helper/Helper.h
+    src/game/helper/HelperRules.h
     src/net/Network.h
     src/net/NetChannel.h
     src/net/ContentSync.h
@@ -908,7 +911,8 @@ elseif(EMSCRIPTEN)
         -sEXIT_RUNTIME=0
         --profiling-funcs
         -sENVIRONMENT=web,worker
-        -sEXPORTED_RUNTIME_METHODS=FS,ENV,IDBFS,addRunDependency,removeRunDependency,callMain)
+        -sEXPORTED_RUNTIME_METHODS=FS,ENV,IDBFS,addRunDependency,removeRunDependency,callMain
+        -sEXPORTED_FUNCTIONS=_main,_muOpenOptions)
 else()
     find_package(OpenGL REQUIRED)
     target_link_libraries(mu97k PRIVATE OpenGL::GL)

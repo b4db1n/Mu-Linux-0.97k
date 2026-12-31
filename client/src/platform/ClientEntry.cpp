@@ -677,7 +677,10 @@ int main(int, [[maybe_unused]] char** argv)
         HRESULT hrDS = InitDirectSound(gWindow.GetHwnd());
         DbgLog(SUCCEEDED(hrDS) ? "InitDirectSound OK" : "InitDirectSound FAILED");
         // Volúmenes de Config.ini [Sound] (CSound, Sound/SoundManager.h).
-        gSound.SetLevels(gUserSettings.GetSoundLevel(), gUserSettings.GetMusicLevel());
+        // A saved EnableSound=0 must mute the live effect bus at startup. Keep
+        // g_EnableSound TRUE so buffers still preload; SetEnableSound(true) restores levels later.
+        const int soundLevel = gUserSettings.GetEnableSound() == 0 ? 0 : gUserSettings.GetSoundLevel();
+        gSound.SetLevels(soundLevel, gUserSettings.GetMusicLevel());
     }
 
     // 14c: STATIC SERVER LIST — workaround hasta que Net_ProcessPacket implemente

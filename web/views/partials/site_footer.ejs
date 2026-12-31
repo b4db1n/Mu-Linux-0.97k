@@ -1,3 +1,6 @@
+<% if (siteSettings.theme === "muazzam-portal") { %>
+  <%- include('portal_footer') %>
+<% } else { %>
   <footer class="py-4 text-light text-center">
     <div class="container">
       <div class="row justify-content-center mb-4">
@@ -15,8 +18,10 @@
       </div>
     </div>
   </footer>
+<% } %>
 
   <script src="/assets/js/bootstrap.bundle.min.js?v=<%= assetsVersion %>"></script>
   <script src="/assets/js/custom.js?v=<%= assetsVersion %>"></script>
+  <% if (siteSettings.theme === "muazzam-portal") { %><script src="/js/portal-tools.js?v=20261228-v5" defer></script><script src="/js/muazzam-portal.js?v=20261228-v5" defer></script><% } %>
 </body>
 </html>

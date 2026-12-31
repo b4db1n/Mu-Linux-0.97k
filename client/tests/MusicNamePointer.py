@@ -64,7 +64,7 @@ std::uint64_t RunMusic(BYTE* firstMemory,BYTE* secondMemory) {
         case 8: action=5; break;
         case 9: play=false; initial=second; action=2; break;
         case 10: play=false; initial="different"; break;
-        case 11: play=false; enabled=0; initial=second; break;
+        case 11: play=false; enabled=0; initial=second; action=2; break;
         case 12: play=false; enabled=0; enforce=-1; initial=second; action=2; break;
         case 13: play=false; activeName=nullptr; initial="old"; break;
         case 14: play=false; break;
@@ -142,7 +142,10 @@ def harness(revision=None):
     prefix+=re.search(r"^char\s+DAT_005580ac\[\][^;]+;",definitions,re.M).group()
     text=read_source("src/platform/Text.h",revision)
     prefix+="\nnamespace Platform {"+text[text.index("constexpr std::size_t TruncateText"):text.index("inline int TextConcatSecure")]+"}\n"
-    prefix+=function(read_source("src/audio/SoundManager.cpp",revision),"CSound::SetMusicStoppedByUser")
+    sound_source = read_source("src/audio/SoundManager.cpp", revision)
+    prefix += function(sound_source, "CSound::SetMusicStoppedByUser")
+    if "CSound::SetMusicEnabled(" in sound_source:
+        prefix += function(sound_source, "CSound::SetMusicEnabled")
     source=read_source("src/audio/Music.cpp",revision)
     for name in ("CSound::StopTrack","CSound::PlayTrack","Music_PlayTrack","Music_StopTrack"):
         prefix+=function(source,name)

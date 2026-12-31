@@ -15,7 +15,11 @@
 #include "render/text/TextCore.h"
 #include "render/text/TextShaper.h"
 #include "render/text/TextAtlas.h"
+#include <cmath>
 #include <stdexcept>
+#ifdef __EMSCRIPTEN__
+#include "platform/Web/WebPage.h"
+#endif
 namespace {
 Platform::SDLFont portableFonts[MAX_FONT_TYPES];
 TextEngine::FontStack portableStacks[MAX_FONT_TYPES];
@@ -54,7 +58,16 @@ void CFont::Create(DWORD windowWidth)
 {
     const UserFontSettings& cfg = gUserSettings.GetFont();
 #ifndef _WIN32
-    m_Height = cfg.present ? cfg.height : windowWidth == 800 ? 13 : windowWidth == 1024 ? 14 : windowWidth >= 1280 ? 15 : 12;
+    // En el navegador windowWidth viene en píxeles físicos (CSS x DPR): el
+    // bucket de altura se elige con el ancho CSS.  El raster se escala luego
+    // en CreatePortableFonts; m_Height queda en la altura lógica.
+#ifdef __EMSCRIPTEN__
+    const double dpr = WebPage::DevicePixelRatio();
+    const DWORD logicalWidth = dpr > 1.0 ? (DWORD)(windowWidth / dpr + 0.5) : windowWidth;
+#else
+    const DWORD logicalWidth = windowWidth;
+#endif
+    m_Height = cfg.present ? cfg.height : logicalWidth == 800 ? 13 : logicalWidth == 1024 ? 14 : logicalWidth >= 1280 ? 15 : 12;
     CreatePortableFonts(windowWidth);
     for (int i = 0; i < MAX_FONT_TYPES; ++i)
         m_Fonts[i] = reinterpret_cast<HFONT>(&portableFonts[i]);
@@ -226,14 +239,25 @@ void CFont::CreatePortableFonts(DWORD windowWidth)
     const auto& cfg = gUserSettings.GetFont();
     // DESVIACION (Fase 4): FontQuality con suavizado (cualquiera menos
     // NONANTIALIASED, que es el default del DLL) rasteriza en grises.
-    Platform::SDLFont::SetAntialias(cfg.present && cfg.quality != NONANTIALIASED_QUALITY);
+    // Sin sección [Font] (cliente web/nuevo) el texto va con suavizado en
+    // grises: el default mono del DLL deja las letras chicas ilegibles.
+    Platform::SDLFont::SetAntialias(!cfg.present || cfg.quality != NONANTIALIASED_QUALITY);
     TextEngine::SetColorEmoji(gUserSettings.GetColorEmoji());
+#ifdef __EMSCRIPTEN__
+    // El raster vive en píxeles físicos del canvas: en HiDPI se multiplica por
+    // devicePixelRatio para conservar el tamaño aparente y la nitidez.  El
+    // límite 25 de la configuración es lógico; el raster interno puede ser mayor.
+    const double dpr = WebPage::DevicePixelRatio();
+#else
+    const double dpr = 1.0;
+#endif
     for (int i = 0; i < MAX_FONT_TYPES; ++i) {
-        const int height = i == FONT_BIG ? (cfg.present ? m_Height * 2 : (m_Height - 1) * 2) : m_Height;
+        const int logical = i == FONT_BIG ? (cfg.present ? m_Height * 2 : (m_Height - 1) * 2) : m_Height;
+        const int height = (std::max)(1, (int)std::lround(logical * dpr));
         std::string error;
         if (!portableFonts[i].LoadFamily(cfg.present ? cfg.faceName : "Arial",
             i != FONT_NORMAL || (cfg.present && cfg.bold), cfg.present && cfg.italic, height,
-            cfg.present ? cfg.width : 0, cfg.present && cfg.underline, cfg.present && cfg.strikeOut, error))
+            cfg.present ? (int)std::lround(cfg.width * dpr) : 0, cfg.present && cfg.underline, cfg.present && cfg.strikeOut, error))
             throw std::runtime_error(error);
         portableStacks[i].Reset(&portableFonts[i], height, i != FONT_NORMAL || (cfg.present && cfg.bold));
     }

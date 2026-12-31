@@ -266,7 +266,7 @@ const char* Status()
 
 void Tick()
 {
-    if (PressKey(VK_F9)) {
+    if (PressKey(VK_F8)) {
         if (Platform::GetInput().KeyState(VK_SHIFT) & 0x8000) g_skills = !g_skills;
         else if (g_active) Despawn();
         else Spawn();

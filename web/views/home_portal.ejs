@@ -1,0 +1,200 @@
+<%- include('partials/site_head', { pageTitle, page }) %>
+<%
+  // Portal v5 home (A+C hybrid): all numbers come from MySQL or live 0.97.57 config.
+  const portalDiscordUrl = (typeof discordInviteUrl !== 'undefined' && discordInviteUrl) ? discordInviteUrl : '';
+  const portalGuideUrl = '/guides';
+  const portalMarketUrl = '/market';
+  const canPlayBrowser = (typeof playEnabled !== 'undefined' && playEnabled);
+  const gameStartHref = canPlayBrowser ? '/play' : '/download';
+  const portalNews = Array.isArray(news) ? news : [];
+  const mzpClasses = (typeof classProfiles !== 'undefined' && Array.isArray(classProfiles)) ? classProfiles : [];
+  const mzpTimeline = (typeof patchTimeline !== 'undefined' && Array.isArray(patchTimeline)) ? patchTimeline : [];
+  const fallbackTips = [
+    'Reset unlocks at Lv. 350 for 5,000,000 Zen, returns your character to Lv. 1, and is capped at 20 resets.',
+    'Press F9 to toggle the MU Helper master switch (auto-attack, auto-potion, auto-pickup are opt-in).',
+    'Base EXP is 75x from Common.dat (AddExperienceRate_AL0..3=75).'
+  ];
+  const mzpTips = (typeof portalTips !== 'undefined' && Array.isArray(portalTips) && portalTips.length) ? portalTips : fallbackTips;
+  const formatNewsDate = (value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(locale);
+  };
+%>
+<div class="mzp-frame">
+  <div class="mzp-layout">
+    <%- include('partials/portal_sidebar_left') %>
+    <main id="mzp-main" class="mzp-main mzp-parchment">
+  <section class="mzp-hero-strip" aria-labelledby="mzp-hero-title">
+    <div class="mzp-hero-copy">
+      <p class="mzp-kicker">Realm 0.97.57 &middot; Vanilla+</p>
+      <h1 class="mzp-display" id="mzp-hero-title">MUAZZAM <span>CLASSIC</span></h1>
+      <p class="mzp-lead">A 0.97k Vanilla+ realm with 75x EXP, reset at Lv. 350, and no pay-to-win. Read the chronicle, pick your class, and enter the world.</p>
+      <div class="mzp-actions">
+        <a class="mzp-btn mzp-btn--primary" href="<%= gameStartHref %>">PLAY NOW</a>
+        <a class="mzp-btn" href="<%= portalGuideUrl %>">STARTER GUIDE</a>
+        <a class="mzp-btn mzp-btn--ghost" href="/players/search">SEARCH PLAYER</a>
+      </div>
+    </div>
+    <div class="mzp-hero-art" aria-label="In-game screenshot slots">
+      <figure class="mzp-art-slot mzp-art-slot--main" data-art-slot="hero">
+        <img src="/themes/muazzam/art/hero-classic.webp" alt="MUAZZAM Classic hero art slot" width="1344" height="756" decoding="async" fetchpriority="high">
+        <figcaption>Hero screenshot slot &middot; temporary placeholder</figcaption>
+      </figure>
+      <div class="mzp-art-slot-row">
+        <figure class="mzp-art-slot" data-art-slot="community">
+          <img src="/themes/muazzam/art/card-community.webp" alt="MUAZZAM Classic community art slot" width="896" height="504" loading="lazy" decoding="async">
+          <figcaption>Community slot</figcaption>
+        </figure>
+        <figure class="mzp-art-slot" data-art-slot="guides">
+          <img src="/themes/muazzam/art/card-guides.webp" alt="MUAZZAM Classic guide art slot" width="896" height="504" loading="lazy" decoding="async">
+          <figcaption>Guide slot</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="mzp-section mzp-classes" aria-labelledby="mzp-classes-title" data-mzp-classes>
+    <div class="mzp-section-head">
+      <div>
+        <p class="mzp-kicker">Choose your path</p>
+        <h2 class="mzp-section-title" id="mzp-classes-title">Classes &amp; reset bonuses</h2>
+      </div>
+      <span class="mzp-meta-note">Use tabs, arrow keys, or swipe</span>
+    </div>
+    <% if (mzpClasses.length === 0) { %>
+      <div class="mzp-empty-state"><p class="mzp-empty-state__title">Class profiles unavailable</p></div>
+    <% } else { %>
+      <div class="mzp-class-tabs" role="tablist" aria-label="MUAZZAM Classic classes">
+        <% mzpClasses.forEach(function(cls, idx) { %>
+          <button class="mzp-class-tab" type="button" role="tab"
+            id="mzp-class-tab-<%= cls.key %>"
+            aria-controls="mzp-class-panel-<%= cls.key %>"
+            aria-selected="<%= idx === 0 ? 'true' : 'false' %>"
+            tabindex="<%= idx === 0 ? '0' : '-1' %>"
+            data-mzp-class-tab="<%= cls.key %>"
+            data-mzp-index="<%= idx %>">
+            <%= cls.key %> <span><%= cls.name %></span>
+          </button>
+        <% }); %>
+      </div>
+      <div class="mzp-class-viewport" data-mzp-class-viewport>
+        <% mzpClasses.forEach(function(cls, idx) { %>
+          <article class="mzp-class-slide" id="mzp-class-panel-<%= cls.key %>" role="tabpanel"
+            aria-labelledby="mzp-class-tab-<%= cls.key %>"
+            data-mzp-class-panel="<%= cls.key %>"
+            data-reset-points="<%= cls.resetPoints %>"
+            tabindex="0"<%= idx === 0 ? '' : ' hidden' %>>
+            <div class="mzp-class-icon"><img src="<%= cls.icon %>" alt="" width="62" height="62" loading="lazy"></div>
+            <div class="mzp-class-body">
+              <div class="mzp-class-title-row">
+                <h3><%= cls.key %> &middot; <%= cls.name %></h3>
+                <span class="mzp-bonus-badge"><%= cls.key %> +<%= cls.resetPoints %> / reset</span>
+              </div>
+              <p><%= cls.role %></p>
+              <dl class="mzp-class-facts">
+                <div><dt>Primary stats</dt><dd><%= cls.primaryStats %></dd></div>
+                <div><dt>Starting map</dt><dd><%= cls.startingMap %></dd></div>
+                <div><dt>Reset bonus</dt><dd><%= cls.key %> +<%= cls.resetPoints %> points per reset</dd></div>
+                <div><dt>Stat points / level</dt><dd><%= cls.levelPoints %></dd></div>
+              </dl>
+              <% if (cls.unlockNote) { %><p class="mzp-class-note"><%= cls.unlockNote %>.</p><% } %>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+      <div class="mzp-class-controls">
+        <button class="mzp-icon-btn" type="button" data-mzp-class-prev aria-label="Previous class">&larr; Prev</button>
+        <span class="mzp-class-count" data-mzp-class-status aria-live="polite">1 / <%= mzpClasses.length %></span>
+        <button class="mzp-icon-btn" type="button" data-mzp-class-next aria-label="Next class">Next &rarr;</button>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="mzp-section" id="news" aria-labelledby="mzp-news-title">
+    <div class="mzp-section-head">
+      <div>
+        <p class="mzp-kicker">From the realm</p>
+        <h2 class="mzp-section-title" id="mzp-news-title">Latest News</h2>
+      </div>
+      <a class="mzp-panel-link" href="/news">View all</a>
+    </div>
+    <% if (portalNews.length === 0) { %>
+      <div class="mzp-empty-state">
+        <p class="mzp-empty-state__title">No news yet</p>
+        <p>Server announcements and patch notes will appear here.</p>
+      </div>
+    <% } else { %>
+      <ul class="mzp-news-list">
+        <% portalNews.slice(0, 4).forEach(function(item) { %>
+          <% const thumb = item.featuredImage && String(item.featuredImage).trim(); %>
+          <li class="mzp-news-item<%= thumb ? '' : ' mzp-news-item--no-thumb' %>">
+            <% if (thumb) { %>
+              <a class="mzp-news-thumb" href="/news/<%= item.id %>" tabindex="-1" aria-hidden="true">
+                <img src="<%= thumb %>" alt="" width="176" height="110" loading="lazy" decoding="async">
+              </a>
+            <% } %>
+            <div class="mzp-news-copy">
+              <time class="mzp-news-date" datetime="<%= item.created_at %>"><%= formatNewsDate(item.created_at) %></time>
+              <h3><a href="/news/<%= item.id %>"><%= item.title %></a></h3>
+              <% if (item.excerpt && item.excerpt.trim()) { %><p><%= item.excerpt %></p><% } %>
+            </div>
+          </li>
+        <% }); %>
+      </ul>
+    <% } %>
+  </section>
+
+  <section class="mzp-tips" aria-label="Did you know">
+    <span class="mzp-tips__badge">DID YOU KNOW?</span>
+    <div class="mzp-tips__viewport" data-mzp-tips>
+      <ul class="mzp-tips__list">
+        <% mzpTips.forEach(function(tip, index) { %>
+          <li class="mzp-tips__item<%= index === 0 ? ' is-active' : '' %>" data-mzp-tip aria-hidden="<%= index === 0 ? 'false' : 'true' %>"><%= tip %></li>
+        <% }); %>
+      </ul>
+    </div>
+    <button class="mzp-tips__next" type="button" data-mzp-tip-next aria-label="Next tip">Next</button>
+  </section>
+
+  <section class="mzp-section" aria-labelledby="mzp-timeline-title">
+    <div class="mzp-section-head">
+      <div>
+        <p class="mzp-kicker">History</p>
+        <h2 class="mzp-section-title" id="mzp-timeline-title">Classic Patch Timeline &middot; 0.97k &rarr; 0.97.57</h2>
+      </div>
+    </div>
+    <% if (mzpTimeline.length === 0) { %>
+      <div class="mzp-empty-state"><p class="mzp-empty-state__title">Timeline unavailable</p></div>
+    <% } else { %>
+      <ol class="mzp-timeline">
+        <% mzpTimeline.forEach(function(milestone) { %>
+          <li>
+            <span class="mzp-timeline__dot" aria-hidden="true"></span>
+            <p class="mzp-timeline__tag"><%= milestone.tag %></p>
+            <h3><%= milestone.title %></h3>
+            <p><%= milestone.text %></p>
+          </li>
+        <% }); %>
+      </ol>
+    <% } %>
+  </section>
+
+  <section class="mzp-section" id="support" aria-labelledby="mzp-support-title">
+    <div class="mzp-panel mzp-support-panel">
+      <div>
+        <p class="mzp-kicker">Support &amp; community</p>
+        <h2 class="mzp-section-title" id="mzp-support-title">Need help?</h2>
+        <p class="mzp-lead"><% if (portalDiscordUrl) { %>Open a ticket with the team in Discord; trade posts belong in <a href="<%= portalMarketUrl %>">Market</a>. <% } else { %>Trade posts belong in <a href="<%= portalMarketUrl %>">Market</a>. <% } %>Server documentation is on <a href="<%= portalGuideUrl %>">Wiki &amp; Guides</a>.</p>
+      </div>
+      <% if (portalDiscordUrl) { %>
+      <div class="mzp-support-links">
+        <a class="mzp-btn mzp-btn--primary" href="<%= portalDiscordUrl %>" target="_blank" rel="noopener noreferrer">DISCORD TICKETS</a>
+      </div>
+      <% } %>
+    </div>
+  </section>
+    </main>
+    <%- include('partials/portal_sidebar_right') %>
+  </div>
+</div>
+<%- include('partials/site_footer') %>

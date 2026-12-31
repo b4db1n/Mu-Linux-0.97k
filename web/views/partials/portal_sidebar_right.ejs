@@ -1,0 +1,48 @@
+<%
+  // Portal v5 right sidebar (C): Asia/Baku clock, optional Discord channels,
+  // and the real TOP 5 characters linked to profiles.
+  const mzpRightClock = (typeof serverClockBaku !== 'undefined' && serverClockBaku) ? serverClockBaku : '--:--:--';
+  const mzpRightPlayers = (typeof portalTopPlayers !== 'undefined' && Array.isArray(portalTopPlayers)) ? portalTopPlayers.slice(0, 5) : [];
+  const mzpRightDiscord = (typeof discordInviteUrl !== 'undefined' && discordInviteUrl) ? discordInviteUrl : '';
+  const mzpRightChannels = ['#chatting', '#lfp', '#selling', '#buying'];
+%>
+<aside class="mzp-sidebar mzp-sidebar--right" aria-label="Server clock, Discord and top players">
+  <section class="mzp-side-block" aria-labelledby="mzp-side-clock-title">
+    <h2 class="mzp-side-heading" id="mzp-side-clock-title">Asia/Baku (GMT+4)</h2>
+    <time class="mzp-side-clock__time" data-mzp-clock="baku"><%= mzpRightClock %></time>
+    <p class="mzp-side-meta">Server time &middot; UTC+4, no daylight saving</p>
+  </section>
+
+  <% if (mzpRightDiscord) { %>
+  <section class="mzp-side-block" aria-labelledby="mzp-side-discord-title">
+    <h2 class="mzp-side-heading" id="mzp-side-discord-title">Discord</h2>
+    <div class="mzp-discord-channels">
+      <% mzpRightChannels.forEach(function(channel) { %>
+        <a href="<%= mzpRightDiscord %>" target="_blank" rel="noopener noreferrer"><%= channel %></a>
+      <% }); %>
+    </div>
+    <a class="mzp-side-link" href="<%= mzpRightDiscord %>" target="_blank" rel="noopener noreferrer">Join Discord &rarr;</a>
+  </section>
+  <% } %>
+
+  <section class="mzp-side-block" aria-labelledby="mzp-side-top-title">
+    <h2 class="mzp-side-heading" id="mzp-side-top-title">Top 5</h2>
+    <% if (mzpRightPlayers.length === 0) { %>
+      <p class="mzp-side-empty">No ranked characters yet.</p>
+    <% } else { %>
+      <ol class="mzp-side-top">
+        <% mzpRightPlayers.forEach(function(row, idx) { %>
+          <li>
+            <a href="/character/<%= encodeURIComponent(row.Name) %>">
+              <span class="mzp-side-top__rank"><%= idx + 1 %></span>
+              <span class="mzp-side-top__copy">
+                <span class="mzp-side-top__name"><%= row.Name %></span>
+                <span class="mzp-side-top__meta"><%= row.ClassName %> &middot; Lv. <%= row.cLevel %> &middot; <%= row.ResetCount %> RS</span>
+              </span>
+            </a>
+          </li>
+        <% }); %>
+      </ol>
+    <% } %>
+  </section>
+</aside>

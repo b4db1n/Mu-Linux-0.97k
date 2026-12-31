@@ -1,0 +1,60 @@
+<%
+  // Portal v5 top bar: obsidian/burgundy frame with concise navigation.
+  const mzpPortalDiscord = (typeof discordInviteUrl !== 'undefined' && discordInviteUrl) ? discordInviteUrl : '';
+  const mzpPortalGuides = '/guides';
+  const mzpPortalMarket = '/market';
+  const mzpHeaderPage = typeof page !== 'undefined' ? page : '';
+%>
+<a class="mzp-skip-link" href="#mzp-main">Skip to main content</a>
+<header class="mzp-topbar" data-mzp-topbar>
+  <div class="mzp-topbar__inner">
+    <a class="mzp-brand" href="/" aria-label="MUAZZAM Classic 0.97.57 home">
+      <img class="mzp-brand__crest" src="/themes/muazzam/crest.svg" width="40" height="40" alt="">
+      <span class="mzp-brand__text">
+        <span class="mzp-brand__name" translate="no">MUAZZAM</span>
+        <span class="mzp-brand__sub">Classic &middot; 0.97.57</span>
+      </span>
+    </a>
+
+    <button class="mzp-nav-toggle" type="button" aria-controls="mzp-mobile-nav" aria-expanded="false" data-mzp-nav-toggle>
+      <span class="mzp-nav-toggle__bars" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="sr-only">Toggle navigation</span>
+    </button>
+
+    <nav class="mzp-nav" id="mzp-mobile-nav" aria-label="Primary">
+      <% if (typeof playEnabled !== 'undefined' && playEnabled) { %><a href="/play"<%= mzpHeaderPage === 'play' ? ' aria-current="page"' : '' %>>PLAY</a><% } %>
+      <a href="/news"<%= mzpHeaderPage === 'news' ? ' aria-current="page"' : '' %>>NEWS</a>
+      <a href="<%= mzpPortalGuides %>"<%= mzpHeaderPage === 'guides' ? ' aria-current="page"' : '' %>>GUIDES</a>
+      <a href="<%= mzpPortalMarket %>"<%= mzpHeaderPage === 'market' ? ' aria-current="page"' : '' %>>MARKET</a>
+      <a href="/rankings"<%= mzpHeaderPage === 'rankings' ? ' aria-current="page"' : '' %>>RANKINGS</a>
+      <a href="/download"<%= mzpHeaderPage === 'download' ? ' aria-current="page"' : '' %>>DOWNLOAD</a>
+      <% if (mzpPortalDiscord) { %><a href="<%= mzpPortalDiscord %>" target="_blank" rel="noopener noreferrer">DISCORD</a><% } %>
+      <a href="/#support">SUPPORT</a>
+      <span class="mzp-nav__mobile-actions">
+        <% if (session && session.user) { %>
+          <a class="mzp-topbtn" href="/account">ACCOUNT</a>
+          <form class="mzp-logout-form" method="post" action="/logout">
+            <input type="hidden" name="csrf" value="<%= csrfToken %>" />
+            <button type="submit" class="mzp-topbtn mzp-topbtn--ghost">LOGOUT</button>
+          </form>
+        <% } else { %>
+          <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">CREATE ACCOUNT</a>
+          <a class="mzp-topbtn" href="/login">LOGIN</a>
+        <% } %>
+      </span>
+    </nav>
+
+    <div class="mzp-topbar__actions">
+      <% if (session && session.user) { %>
+        <a class="mzp-topbtn" href="/account">ACCOUNT</a>
+        <form class="mzp-logout-form" method="post" action="/logout">
+          <input type="hidden" name="csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="mzp-topbtn mzp-topbtn--ghost">LOGOUT</button>
+        </form>
+      <% } else { %>
+        <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">CREATE ACCOUNT</a>
+        <a class="mzp-topbtn" href="/login">LOGIN</a>
+      <% } %>
+    </div>
+  </div>
+</header>

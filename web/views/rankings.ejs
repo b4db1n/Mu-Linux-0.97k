@@ -92,7 +92,7 @@
                             <% } else { %>
                               <span class="rank-dot-offline" title="<%= t('Desconectado') %>"></span>
                             <% } %>
-                            <span><%= row.GuildMaster %></span>
+                            <a class="character-link" href="/character/<%= encodeURIComponent(row.GuildMaster) %>"><%= row.GuildMaster %></a>
                             <%- include('partials/staff_badge', { staff: row.staff }) %>
                           </span>
                         <% } else { %>-<% } %>
@@ -130,7 +130,7 @@
                         <% } %>
                       </td>
                       <td>
-                        <span><%= row.Name %></span>
+                        <a class="character-link" href="/character/<%= encodeURIComponent(row.Name) %>"><%= row.Name %></a>
                         <%- include('partials/staff_badge', { staff: row.staff }) %>
                       </td>
                       <% if (type === 'duels') { %>
@@ -170,7 +170,7 @@
                 <% staffRoster.forEach(function(row) { %>
                   <tr>
                     <td>
-                      <span><%= row.Name %></span>
+                      <a class="character-link" href="/character/<%= encodeURIComponent(row.Name) %>"><%= row.Name %></a>
                     </td>
                     <td class="text-center">
                       <%- include('partials/staff_badge', { staff: row.staff }) %>

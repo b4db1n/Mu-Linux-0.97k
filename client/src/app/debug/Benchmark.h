@@ -17,8 +17,8 @@
 // lo traen.
 //
 // Uso, ya dentro del mundo:
-//   F9        pone o saca los personajes de prueba.
-//   Shift+F9  activa o desactiva los skills (vienen activados).
+//   F8        pone o saca los personajes de prueba (F9 stays free for MU Helper).
+//   Shift+F8  activa o desactiva los skills (vienen activados).
 // Variables de entorno opcionales:
 //   MU_BENCH_COUNT   cantidad de personajes (por defecto 100, tope 350).
 //   MU_BENCH_RADIUS  radio en casillas alrededor del héroe (por defecto 10).

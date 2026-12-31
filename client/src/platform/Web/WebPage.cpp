@@ -7,15 +7,24 @@
 #include "platform/ITimer.h"
 #include "game/core/FrameLimiter.h"
 #include "game/core/HeroVitals.h"
+#include "ui/DialogMessage.h"
 #include "ui/MoveList.h"
 #include "ui/PanelAnchor.h"
 #include "globals.h"
 #include "functions.h"
 #include <emscripten.h>
 
-// Con la pestaña oculta el documento puede medir 0: se usa la ventana.
-EM_JS(int, mu_page_width, (), { return (document.documentElement.clientWidth || innerWidth) | 0; });
-EM_JS(int, mu_page_height, (), { return (document.documentElement.clientHeight || innerHeight) | 0; });
+// El CSS del canvas es el área real de dibujo (debajo de la barra de 38px):
+// el documento mide de más y el navegador estiraría el framebuffer.  Si el
+// canvas todavía no existe o mide 0, se usa la ventana.
+EM_JS(int, mu_canvas_width, (), {
+    const canvas = document.getElementById('canvas');
+    return ((canvas && canvas.clientWidth) || document.documentElement.clientWidth || innerWidth) | 0;
+});
+EM_JS(int, mu_canvas_height, (), {
+    const canvas = document.getElementById('canvas');
+    return ((canvas && canvas.clientHeight) || document.documentElement.clientHeight || innerHeight) | 0;
+});
 // Píxeles de pantalla por píxel CSS: 2 o 3 en un celular, más de 1 en un
 // monitor con escala.
 EM_JS(double, mu_page_pixel_ratio, (), { return window.devicePixelRatio || 1; });
@@ -164,22 +173,29 @@ void PushHud() {
 }
 
 void Size(DWORD& width, DWORD& height) {
-    // En píxeles de pantalla, no CSS: en un celular la página mide ~800x360
+    // En píxeles de pantalla, no CSS: en un celular el canvas mide ~800x360
     // CSS y dibujar a eso se veía pixelado al estirarlo x3.
+    const int pageWidth = mu_canvas_width();
+    const int pageHeight = mu_canvas_height();
     double ratio = mu_page_pixel_ratio();
     if (ratio < 1.0) ratio = 1.0;
-    if (IsTouch() && mu_page_height() * ratio > TouchMaxHeight) {
-        ratio = (double)TouchMaxHeight / mu_page_height();
+    if (IsTouch() && pageHeight * ratio > TouchMaxHeight) {
+        ratio = (double)TouchMaxHeight / pageHeight;
         if (ratio < 1.0) ratio = 1.0;
     }
-    const int w = (int)(mu_page_width() * ratio), h = (int)(mu_page_height() * ratio);
+    const int w = (int)(pageWidth * ratio), h = (int)(pageHeight * ratio);
     width = w > (int)MinWidth ? (DWORD)w : MinWidth;
     height = h > (int)MinHeight ? (DWORD)h : MinHeight;
     // Con una resolución elegida en Opciones se dibuja con ese alto (si es más
     // chico que la página) y el ancho de la proporción de la página: el
     // navegador lo estira sin deformar.  Más bajo = más cuadros por segundo.
+    // El menú de la página usa el índice 8 como "Automática (tamaño de la
+    // página)": en el navegador no debe recortar a 3440x1440 las pantallas de
+    // más alto (Retina), porque el navegador las estiraría y vería borroso.
+    const int resolution = gUserSettings.GetResolution();
     DWORD chosenWidth = 0, chosenHeight = 0;
-    if (CUserSettings::GetResolutionSize(gUserSettings.GetResolution(), &chosenWidth, &chosenHeight)
+    if (resolution != 8
+        && CUserSettings::GetResolutionSize(resolution, &chosenWidth, &chosenHeight)
         && chosenHeight >= MinHeight && chosenHeight < height) {
         width = (DWORD)((unsigned long long)width * chosenHeight / height);
         height = chosenHeight;
@@ -227,6 +243,12 @@ void WaitFrame() {
     mu_wait_frame(limit > 0 ? 1000.0 / limit : 0.0);
 }
 
+double DevicePixelRatio()
+{
+    const double ratio = mu_page_pixel_ratio();
+    return ratio >= 1.0 ? ratio : 1.0;
+}
+
 bool DetectedTouch() { static const bool touch = mu_page_touch() != 0; return touch; }
 
 bool IsTouch() { return gUserSettings.GetEffectiveControlMode() == CONTROL_TOUCH; }
@@ -234,5 +256,13 @@ bool IsTouch() { return gUserSettings.GetEffectiveControlMode() == CONTROL_TOUCH
 bool IsFullscreen() { return mu_page_fullscreen() != 0; }
 
 void SetFullscreen(bool on) { mu_page_set_fullscreen(on ? 1 : 0); }
+}
+
+// Abre la ventana de Opciones del cliente (Escape > Opciones) desde la barra
+// superior de la página.  Sin cartel pendiente: OptionsMenu arranca en la lista.
+extern "C" EMSCRIPTEN_KEEPALIVE void muOpenOptions()
+{
+    ErrorMessage = MESSAGE_OPTIONS;
+    NextErrorMessage = MESSAGE_NONE;
 }
 #endif
