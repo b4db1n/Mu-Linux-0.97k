@@ -52,11 +52,15 @@
               <p class="text-center mb-3 text-muted"><%= t("Cuenta:") %> <strong><%= session.user.id %></strong></p>
               <div class="d-grid gap-2">
                 <a class="btn btn-primary" href="/account"><%= t("Ver cuenta") %></a>
-                <a class="btn btn-outline-secondary" href="/logout"><%= t("Salir") %></a>
+                <form class="d-grid" method="post" action="/logout">
+                  <input type="hidden" name="csrf" value="<%= csrfToken %>" />
+                  <button type="submit" class="btn btn-outline-secondary"><%= t("Salir") %></button>
+                </form>
               </div>
             <% } else { %>
               <p class="text-center mb-4 fs-5 fw-bold"><%= t("Ingresar") %></p>
               <form action="/login" method="POST">
+                <input type="hidden" name="csrf" value="<%= csrfToken %>" />
                 <div class="mb-3">
                   <input type="text" class="form-control border-2 rounded-3 shadow-sm" name="account" placeholder="<%= t("Usuario") %>" required>
                 </div>

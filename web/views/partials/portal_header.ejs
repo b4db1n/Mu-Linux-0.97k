@@ -33,7 +33,10 @@
       <span class="mzp-nav__mobile-actions">
         <% if (session && session.user) { %>
           <a class="mzp-topbtn" href="/account">ACCOUNT</a>
-          <a class="mzp-topbtn mzp-topbtn--ghost" href="/logout">LOGOUT</a>
+          <form class="mzp-logout-form" method="post" action="/logout">
+            <input type="hidden" name="csrf" value="<%= csrfToken %>" />
+            <button type="submit" class="mzp-topbtn mzp-topbtn--ghost">LOGOUT</button>
+          </form>
         <% } else { %>
           <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">CREATE ACCOUNT</a>
           <a class="mzp-topbtn" href="/login">LOGIN</a>
@@ -44,7 +47,10 @@
     <div class="mzp-topbar__actions">
       <% if (session && session.user) { %>
         <a class="mzp-topbtn" href="/account">ACCOUNT</a>
-        <a class="mzp-topbtn mzp-topbtn--ghost" href="/logout">LOGOUT</a>
+        <form class="mzp-logout-form" method="post" action="/logout">
+          <input type="hidden" name="csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="mzp-topbtn mzp-topbtn--ghost">LOGOUT</button>
+        </form>
       <% } else { %>
         <a class="mzp-topbtn mzp-topbtn--ghost" href="/register">CREATE ACCOUNT</a>
         <a class="mzp-topbtn" href="/login">LOGIN</a>

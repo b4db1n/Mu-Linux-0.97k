@@ -33,7 +33,10 @@
             </tbody>
           </table>
           <div class="d-grid mt-3">
-            <a class="btn btn-outline-secondary" href="/logout"><%= t("Salir") %></a>
+            <form class="d-grid" method="post" action="/logout">
+              <input type="hidden" name="csrf" value="<%= csrfToken %>" />
+              <button type="submit" class="btn btn-outline-secondary"><%= t("Salir") %></button>
+            </form>
           </div>
         </div>
 
@@ -52,6 +55,7 @@
             <p class="text-muted small text-center"><%= t("Con el email confirmado, quitar la protección con un código de respaldo pide además un código que te llega por mail.") %></p>
             <% if (pendingEmail) { %>
               <form method="post" action="/account/email/verify" class="mb-3">
+                <input type="hidden" name="csrf" value="<%= csrfToken %>" />
                 <label class="form-label" for="email-code"><%= t("Código enviado a") %> <%= pendingEmail %></label>
                 <div class="input-group">
                   <input id="email-code" class="form-control" type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
@@ -60,6 +64,7 @@
               </form>
             <% } %>
             <form method="post" action="/account/email">
+              <input type="hidden" name="csrf" value="<%= csrfToken %>" />
               <div class="row g-2">
                 <div class="col-12">
                   <input class="form-control" type="email" name="email" required maxlength="50" autocomplete="email" placeholder="<%= t(verifiedEmail ? "Email nuevo" : "Email") %>">
@@ -82,6 +87,7 @@
           <h4 class="fw-bold mb-2 text-center"><%= t("Cambiar contraseña") %></h4>
           <p class="text-muted small text-center"><%= t("Entre 6 y 10 caracteres. El cliente admite hasta 10.") %></p>
           <form method="post" action="/account/password">
+            <input type="hidden" name="csrf" value="<%= csrfToken %>" />
             <div class="mb-3">
               <label class="form-label" for="current-password"><%= t("Contrasena actual") %></label>
               <input id="current-password" class="form-control" type="password" name="current" required maxlength="32" autocomplete="current-password">
@@ -113,7 +119,8 @@
           <h4 class="fw-bold mb-2 text-center"><%= t("Baúl") %></h4>
           <% if (warehouseLocked) { %>
             <p class="text-muted small text-center"><%= t("El baúl tiene una clave puesta dentro del juego. Si te la olvidaste, acá se quita. La cuenta tiene que estar desconectada.") %></p>
-            <form method="post" action="/account/warehouse/unlock" onsubmit="return confirm('<%= t("¿Quitar la clave del baúl?") %>');">
+            <form method="post" action="/account/warehouse/unlock" data-confirm="<%= t("¿Quitar la clave del baúl?") %>">
+              <input type="hidden" name="csrf" value="<%= csrfToken %>" />
               <div class="row g-2">
                 <div class="col-12 <%= securityMode ? 'col-md-6' : '' %>">
                   <input class="form-control" type="password" name="current" required maxlength="32" autocomplete="current-password" placeholder="<%= t("Contrasena actual") %>">
@@ -169,12 +176,15 @@
                       <td>
                         <div class="d-flex flex-wrap gap-2">
                           <form method="post" action="/account/character/<%= encodeURIComponent(char.Name) %>/move-home">
+                            <input type="hidden" name="csrf" value="<%= csrfToken %>" />
                             <button class="btn btn-sm btn-outline-primary" type="submit"><%= t("Mover a zona segura") %></button>
                           </form>
-                          <form method="post" action="/account/character/<%= encodeURIComponent(char.Name) %>/reset-stats" onsubmit="return confirm('<%= t("¿Redistribuir los puntos? Las estadísticas vuelven a la base de la clase y los puntos quedan libres para repartir.") %>');">
+                          <form method="post" action="/account/character/<%= encodeURIComponent(char.Name) %>/reset-stats" data-confirm="<%= t("¿Redistribuir los puntos? Las estadísticas vuelven a la base de la clase y los puntos quedan libres para repartir.") %>">
+                            <input type="hidden" name="csrf" value="<%= csrfToken %>" />
                             <button class="btn btn-sm btn-outline-primary" type="submit"><%= t("Redistribuir puntos") %></button>
                           </form>
-                          <form method="post" action="/account/character/<%= encodeURIComponent(char.Name) %>/clear-inventory" onsubmit="return confirm('Seguro que queres borrar el inventario de este personaje?');">
+                          <form method="post" action="/account/character/<%= encodeURIComponent(char.Name) %>/clear-inventory" data-confirm="Seguro que queres borrar el inventario de este personaje?">
+                            <input type="hidden" name="csrf" value="<%= csrfToken %>" />
                             <button class="btn btn-sm btn-outline-danger" type="submit"><%= t("Borrar inventario") %></button>
                           </form>
                         </div>
@@ -193,6 +203,7 @@
             <div class="alert alert-danger">
               <p class="mb-2"><%= t("Hay un pedido para quitar la protección de esta cuenta. Se cumple en") %> <strong><%= removalHoursLeft %></strong> <%= t("horas.") %> <%= t("Si no lo hiciste vos, cancelalo y cambiá la contraseña.") %></p>
               <form method="post" action="/account/security/removal/cancel">
+                <input type="hidden" name="csrf" value="<%= csrfToken %>" />
                 <button class="btn btn-danger btn-sm" type="submit"><%= t("Cancelar el pedido") %></button>
               </form>
             </div>
@@ -207,6 +218,7 @@
             <% } %>
           </p>
           <form method="post" action="/account/security/password">
+            <input type="hidden" name="csrf" value="<%= csrfToken %>" />
             <div class="row g-2">
               <div class="col-12 col-md-6">
                 <input class="form-control" type="password" name="secondary" required minlength="4" maxlength="10" autocomplete="off" placeholder="<%= t("Secundaria nueva (4 a 10)") %>">
@@ -233,6 +245,7 @@
             <h5 class="fw-bold text-center"><%= t("Códigos de respaldo") %></h5>
             <p class="text-muted small text-center"><%= t("Si perdés el teléfono o te olvidás la secundaria, con uno de estos códigos y tu contraseña se quita la protección. Cada uno vale una sola vez.") %> <a href="/recover/protection"><%= t("Perdí el teléfono") %></a>. <%= t("Te quedan") %>: <strong><%= backupCodes %></strong></p>
             <form method="post" action="/account/security/codes">
+              <input type="hidden" name="csrf" value="<%= csrfToken %>" />
               <div class="row g-2">
                 <div class="col-12 col-md-6">
                   <input class="form-control" type="password" name="current" required maxlength="32" autocomplete="current-password" placeholder="<%= t("Contrasena actual") %>">
@@ -247,6 +260,7 @@
           <% if (securityMode) { %>
             <hr>
             <form method="post" action="/account/security/remove">
+              <input type="hidden" name="csrf" value="<%= csrfToken %>" />
               <div class="row g-2">
                 <div class="col-12 col-md-6">
                   <input class="form-control" type="password" name="current" required maxlength="32" autocomplete="current-password" placeholder="<%= t("Contrasena actual") %>">
@@ -268,5 +282,6 @@
 <% if (turnstileSiteKey) { %>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <% } %>
+<script src="/js/confirm.js"></script>
 
 <%- include('partials/site_footer') %>

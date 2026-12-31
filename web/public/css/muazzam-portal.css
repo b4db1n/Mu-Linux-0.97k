@@ -439,6 +439,7 @@
     background: transparent;
     border-color: rgba(201, 171, 107, 0.36);
   }
+  .mzp-logout-form { display: inline-flex; margin: 0; }
   .mzp-nav__mobile-actions { display: none; }
   .mzp-nav-toggle {
     display: none;
@@ -1805,6 +1806,8 @@
       margin-top: 10px;
     }
     .mzp-nav__mobile-actions .mzp-topbtn { flex: 1 1 130px; min-height: var(--mzp-touch); }
+    .mzp-nav__mobile-actions .mzp-logout-form { flex: 1 1 130px; }
+    .mzp-nav__mobile-actions .mzp-logout-form .mzp-topbtn { width: 100%; }
   }
   @media (max-width: 767px) {
     .mzp-layout { border-inline: 0; }

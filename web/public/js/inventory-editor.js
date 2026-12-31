@@ -130,6 +130,9 @@
     const add = (bytes[1] & 3) + ((bytes[7] & 64) / 16);
     const serial = ((bytes[3] << 24) | (bytes[4] << 16) | (bytes[5] << 8) | bytes[6]) >>> 0;
     const excellent = bytes[7] & 63;
+    // Byte 8: color del Glow Crystal (5 bits bajos) y, desde la 0.99, la opción
+    // de set de un ancient (3 bits altos).  No se edita acá: se conserva.
+    const extra = bytes[8];
     return {
       id: nextItemId++,
       section,
@@ -141,6 +144,7 @@
       luck,
       add,
       excellent,
+      extra,
       serial,
       bytes: Uint8Array.from(bytes)
     };
@@ -164,7 +168,7 @@
     if (itemIndex & 0x100) bytes[7] |= 0x80;
     if (item.add > 3) bytes[7] |= 0x40;
     bytes[7] |= item.excellent & 0x3f;
-    bytes[8] = 0;
+    bytes[8] = (item.extra || 0) & 0xff;
     bytes[9] = ((itemIndex & 0x1e0) >> 5) & 0xff;
     return bytes;
   }
@@ -219,7 +223,7 @@
   function render() {
     const equipHtml = mode === 'inventory'
       ? window.MuText.html`<div class="equip-grid">
-          ${EQUIP_META.map((slot) => {
+          ${window.MuText.raw(EQUIP_META.map((slot) => {
             const rect = EQUIP_RECTS[slot.index] || { x: 0, y: 0, w: 0, h: 0 };
             return window.MuText.html`
             <div class="equip-slot"
@@ -230,7 +234,7 @@
                  data-h="${rect.h}">
               <span class="slot-label">${slot.label}</span>
             </div>`;
-          }).join('')}
+          }).join(''))}
         </div>`
       : '';
 
@@ -244,8 +248,8 @@
       : window.MuText.html`<div class="frame-overlay frame-overlay--bag"></div>`;
 
     const frameContent = mode === 'inventory'
-      ? window.MuText.html`${overlayHtml}${equipHtml}<div class="inventory-grid" data-grid="bag"></div>`
-      : window.MuText.html`${overlayHtml}<div class="inventory-grid" data-grid="bag"></div>`;
+      ? window.MuText.html`${window.MuText.raw(overlayHtml)}${window.MuText.raw(equipHtml)}<div class="inventory-grid" data-grid="bag"></div>`
+      : window.MuText.html`${window.MuText.raw(overlayHtml)}<div class="inventory-grid" data-grid="bag"></div>`;
 
     const pickerHtml = window.MuText.html`
       <div class="picker">
@@ -271,14 +275,14 @@
     `;
 
     root.innerHTML = window.MuText.html`
-      <div class="editor-message alert hidden"></div>
+      <div class="editor-message alert hidden" role="alert"></div>
       <div class="inventory-editor">
         <div class="inventory-panels">
           <div class="${frameClass}">
-            ${frameContent}
+            ${window.MuText.raw(frameContent)}
           </div>
         </div>
-        ${pickerHtml}
+        ${window.MuText.raw(pickerHtml)}
       </div>
     `;
 
