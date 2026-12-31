@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const express = require('express');
 const session = require('express-session');
 const { csrf, valid, newToken, isAdminPath, middleware } = require('../lib/csrf');
+const { translator } = require('../lib/i18n');
 
 test('el token CSRF es aleatorio y se compara en tiempo constante', () => {
   const a = newToken();
@@ -60,4 +61,12 @@ test('el middleware protege POST/PUT de /admin por campo o encabezado y rota el 
 
   assert.equal((await fetch(`${base}/admin/rotate`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ csrf: token }) })).status, 200);
   assert.equal((await fetch(`${base}/admin/login`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ csrf: token }) })).status, 403);
+});
+
+test('el mensaje CSRF tiene traducciones en todos los idiomas', () => {
+  const message = 'CSRF token inválido. Recargá la página e intentá de nuevo.';
+  assert.equal(translator('es')(message), 'Token CSRF inválido. Recargá la página e intentá de nuevo.');
+  assert.equal(translator('en')(message), 'Invalid CSRF token. Reload the page and try again.');
+  assert.equal(translator('pt')(message), 'Token CSRF inválido. Recarregue a página e tente de novo.');
+  assert.equal(translator('uk')(message), 'Недійсний CSRF-токен. Перезавантажте сторінку та спробуйте ще раз.');
 });

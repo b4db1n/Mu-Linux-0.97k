@@ -35,6 +35,7 @@
     <% if (bans.length === 0) { %>
       <p class="muted"><%= t("No hay bans para mostrar.") %></p>
     <% } else { %>
+      <div class="table-scroll">
       <table class="table">
         <thead>
           <tr>
@@ -75,6 +76,7 @@
           <% }) %>
         </tbody>
       </table>
+      </div>
     <% } %>
 
     <h3><%= t("Avisos") %></h3>
@@ -82,6 +84,7 @@
     <% if (warnings.length === 0) { %>
       <p class="muted"><%= t("No hay avisos para mostrar.") %></p>
     <% } else { %>
+      <div class="table-scroll">
       <table class="table">
         <thead>
           <tr>
@@ -123,6 +126,7 @@
           <% }) %>
         </tbody>
       </table>
+      </div>
     <% } %>
   <% } %>
 </section>

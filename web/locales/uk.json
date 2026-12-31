@@ -1176,5 +1176,6 @@
   "Ocultar": "Приховати",
   "Mostrar contraseña": "Показати пароль",
   "Ocultar contraseña": "Приховати пароль",
-  "Minimo 10 caracteres y deben coincidir.": "Мінімум 10 символів; паролі повинні збігатися."
+  "Minimo 10 caracteres y deben coincidir.": "Мінімум 10 символів; паролі повинні збігатися.",
+  "CSRF token inválido. Recargá la página e intentá de nuevo.": "Недійсний CSRF-токен. Перезавантажте сторінку та спробуйте ще раз."
 }

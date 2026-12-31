@@ -1170,5 +1170,6 @@
   "Ocultar": "Hide",
   "Mostrar contraseña": "Show password",
   "Ocultar contraseña": "Hide password",
-  "Minimo 10 caracteres y deben coincidir.": "At least 10 characters; passwords must match."
+  "Minimo 10 caracteres y deben coincidir.": "At least 10 characters; passwords must match.",
+  "CSRF token inválido. Recargá la página e intentá de nuevo.": "Invalid CSRF token. Reload the page and try again."
 }

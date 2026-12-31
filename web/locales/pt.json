@@ -1170,5 +1170,6 @@
   "Ocultar": "Ocultar",
   "Mostrar contraseña": "Mostrar senha",
   "Ocultar contraseña": "Ocultar senha",
-  "Minimo 10 caracteres y deben coincidir.": "Mínimo 10 caracteres; as senhas devem coincidir."
+  "Minimo 10 caracteres y deben coincidir.": "Mínimo 10 caracteres; as senhas devem coincidir.",
+  "CSRF token inválido. Recargá la página e intentá de nuevo.": "Token CSRF inválido. Recarregue a página e tente de novo."
 }
