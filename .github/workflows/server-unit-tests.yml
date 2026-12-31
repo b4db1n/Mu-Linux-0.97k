@@ -1,0 +1,35 @@
+name: Server Unit Tests
+
+on:
+  pull_request:
+    paths:
+      - "server/Source/MuServer/Common/Totp.h"
+      - "server/tests/unit/**"
+      - ".github/workflows/server-unit-tests.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "server/Source/MuServer/Common/Totp.h"
+      - "server/tests/unit/**"
+      - ".github/workflows/server-unit-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-unit-tests-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Server unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Configure
+        run: cmake -S server/tests/unit -B "${{ runner.temp }}/mu-server-unit-tests" -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build "${{ runner.temp }}/mu-server-unit-tests" --parallel 2
+      - name: Test
+        run: ctest --test-dir "${{ runner.temp }}/mu-server-unit-tests" --output-on-failure
