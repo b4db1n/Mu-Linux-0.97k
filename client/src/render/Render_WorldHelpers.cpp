@@ -720,9 +720,10 @@ void __cdecl RenderMonsterName(int /*unused*/, int /*unused*/, int /*unused*/, i
         if (TargetPlate::ShouldShow(active, kind, Attacking != -1, helperActiveTarget)) {
             // One combined top-center plate replaces both the old selected
             // health-bar label and the floating monster name, so no duplicate
-            // monster label is drawn.
-            if (name[0]) {
-                gHealthBar.DrawTargetPlate((const BYTE*)ent);
+            // monster label is drawn. DrawTargetPlate resolves the F3:E8
+            // catalog name fallback itself, so do not skip on an empty entity
+            // name here.
+            if (gHealthBar.DrawTargetPlate((const BYTE*)ent)) {
                 if (Attacking != -1 && hovered != -1) drawHoveredItem();
             } else if (Attacking != -1) {
                 drawHoveredItem();

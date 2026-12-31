@@ -91,6 +91,8 @@ struct HealthBarLayout {
     static constexpr float WorldOffset = 100.0f;
     // Dark-metal target nameplate: 640x480 logical coordinates, top-center.
     static constexpr int TargetX = 210, TargetY = 4, TargetWidth = 220, TargetHeight = 22;
+    static constexpr int TargetInnerPadding = 12;
+    static constexpr int TargetTextMaxWidth = TargetWidth - 2 * TargetInnerPadding;
     static constexpr int TargetHpX = TargetX + 2, TargetHpY = TargetY + TargetHeight;
     static constexpr int TargetHpWidth = TargetWidth - 4, TargetHpHeight = 7;
 };
@@ -173,13 +175,25 @@ void DrawTargetHpBar(BYTE percent)
     }
 }
 
-void DrawTargetText(const char* text)
+void DrawTargetText(const char* name, unsigned level)
 {
-    if (!text || !*text) return;
+    if (!name || !*name) return;
     HDC dc = gFont.GetTextDC();
     if (!dc) return;
     const HGDIOBJ oldFont = gFont.SelectFont(dc, gFont.GetFont(FONT_BOLD));
+    const float rateX = gWindow.GetScreenRateX() > 0.0f ? gWindow.GetScreenRateX() : 1.0f;
     const float rateY = gWindow.GetScreenRateY() > 0.0f ? gWindow.GetScreenRateY() : 1.0f;
+    auto measure = [dc, rateX](const char* value) -> int {
+        SIZE sz = {};
+        if (!gFont.MeasureText(dc, value, Platform::TextLength(value), &sz)) return 0;
+        return (int)((float)sz.cx / rateX + 0.999f);
+    };
+    char text[128];
+    if (TargetPlate::FormatFitted(text, sizeof(text), name, level,
+            HealthBarLayout::TargetTextMaxWidth, measure) == 0) {
+        gFont.SelectFont(dc, oldFont);
+        return;
+    }
     const int lineHeight = (int)((float)gFont.GetHeight() / rateY + 0.999f);
     const int line = lineHeight > 0 ? lineHeight : 1;
     const int textY = HealthBarLayout::TargetY + (HealthBarLayout::TargetHeight - line) / 2;
@@ -244,13 +258,10 @@ bool CHealthBar::DrawTargetPlate(const BYTE* entity) const
     if (!view.IsActive() || view.Kind() != EntityView::MonsterKind) return false;
 
     const CatalogMonster* monster = gContentCatalog.GetMonster(view.MonsterClass());
-    const char* name = view.Name();
-    if ((!name || !*name) && monster && monster->Name[0]) name = monster->Name;
-    if (!name || !*name || !gFont.GetTextDC()) return false;
+    const char* name = TargetPlate::ResolveName(view.Name(), monster ? monster->Name : nullptr);
+    if (!*name || !gFont.GetTextDC()) return false;
 
-    char text[128];
     const unsigned level = monster ? (unsigned)monster->Level : 0u;
-    TargetPlate::FormatName(text, sizeof(text), name, level);
 
     EnableAlphaTest(true);
     DrawDarkMetalPlate();
@@ -258,7 +269,7 @@ bool CHealthBar::DrawTargetPlate(const BYTE* entity) const
         if (const Proto::PMSG_HEALTH_BAR* bar = FindEntity(entity))
             DrawTargetHpBar(bar->rateHP);
     }
-    DrawTargetText(text);
+    DrawTargetText(name, level);
 
     // Leave neutral Gfx state for the rest of the HUD pass.
     Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);

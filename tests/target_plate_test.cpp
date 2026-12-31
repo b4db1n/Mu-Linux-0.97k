@@ -75,3 +75,56 @@ TEST(TargetPlate, HiddenForMissingOrNonMonsterEntities)
     EXPECT_FALSE(TargetPlate::ShouldShow(true, 1, false, false));
     EXPECT_FALSE(TargetPlate::ShouldShow(true, 4, false, true));
 }
+
+TEST(TargetPlate, ResolveNameFallsBackToCatalogName)
+{
+    EXPECT_STREQ("Entity Name", TargetPlate::ResolveName("Entity Name", "Catalog Name"));
+    EXPECT_STREQ("Catalog Name", TargetPlate::ResolveName("", "Catalog Name"));
+    EXPECT_STREQ("Catalog Name", TargetPlate::ResolveName(nullptr, "Catalog Name"));
+    EXPECT_STREQ("", TargetPlate::ResolveName("", ""));
+    EXPECT_STREQ("", TargetPlate::ResolveName(nullptr, nullptr));
+}
+
+TEST(TargetPlate, FormatFittedKeepsShortLabel)
+{
+    auto measure = [](const char* value) { return (int)std::strlen(value); };
+    char buffer[64];
+    const std::size_t written = TargetPlate::FormatFitted(
+        buffer, sizeof(buffer), "Fallen Knight", 42, 64, measure);
+    EXPECT_EQ(std::strlen(buffer), written);
+    EXPECT_STREQ("Fallen Knight \xC2\xB7 Lv 42", buffer);
+}
+
+TEST(TargetPlate, TruncatesLongNameAndPreservesLevelSuffix)
+{
+    auto measure = [](const char* value) { return (int)std::strlen(value); };
+    char buffer[64];
+    const std::size_t written = TargetPlate::FormatFitted(
+        buffer, sizeof(buffer), "Ancient Golden Budge Dragon", 42, 20, measure);
+    EXPECT_EQ(std::strlen(buffer), written);
+    EXPECT_LE(measure(buffer), 20);
+    EXPECT_STREQ("Ancient ... \xC2\xB7 Lv 42", buffer);
+}
+
+TEST(TargetPlate, TruncatesLongNameWithoutLevelSuffix)
+{
+    auto measure = [](const char* value) { return (int)std::strlen(value); };
+    char buffer[64];
+    const std::size_t written = TargetPlate::FormatFitted(
+        buffer, sizeof(buffer), "Fallen Knight", 0, 12, measure);
+    EXPECT_EQ(std::strlen(buffer), written);
+    EXPECT_LE(measure(buffer), 12);
+    EXPECT_STREQ("Fallen Kn...", buffer);
+    EXPECT_EQ(std::string::npos, std::string(buffer).find("Lv "));
+}
+
+TEST(TargetPlate, TruncationDoesNotSplitUtf8CodePoint)
+{
+    auto measure = [](const char* value) { return (int)std::strlen(value); };
+    char buffer[64];
+    TargetPlate::FormatFitted(
+        buffer, sizeof(buffer), "AB\xC3\xB3" "CDEFGH", 0, 6, measure);
+    EXPECT_LE(measure(buffer), 6);
+    // The 2-byte o-acute cannot be cut in half; it is dropped with its prefix.
+    EXPECT_STREQ("AB...", buffer);
+}
