@@ -1,8 +1,8 @@
 'use strict';
 
 // Portal v5 (A+C hybrid) invariants: real 0.97.57 tips, Asia/Baku GMT+4
-// clock and Weekend 100x window, theme tokens, layout shell, market, guides,
-// player search, and character route wiring.
+// clock, theme tokens, layout shell, market, guides, player search, and
+// character route wiring.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,41 +28,22 @@ test('formatCountdown keeps HH:MM:SS and adds days when needed', () => {
   assert.equal(portal.formatCountdown(-5), '00:00:00');
 });
 
-test('Weekend 100x runs Friday 00:00 to Monday 00:00 Asia/Baku', () => {
-  let state = portal.weekendState(new Date('2026-12-24T19:59:59Z'));
-  assert.equal(state.active, false);
-  assert.equal(state.remainingSeconds, 1);
-  assert.equal(state.remainingLabel, '00:00:01');
-  assert.equal(state.stateLabel, 'STARTS IN');
-  assert.equal(state.targetAt, '2026-12-24T20:00:00.000Z');
-
-  state = portal.weekendState(new Date('2026-12-24T20:00:00Z'));
-  assert.equal(state.active, true);
-  assert.equal(state.remainingSeconds, 3 * 86400);
-  assert.equal(state.remainingLabel, '3d 00:00:00');
-  assert.equal(state.stateLabel, 'ACTIVE · ENDS IN');
-  assert.equal(state.targetAt, '2026-12-27T20:00:00.000Z');
-
-  state = portal.weekendState(new Date('2026-12-27T19:59:59Z'));
-  assert.equal(state.active, true);
-  assert.equal(state.remainingSeconds, 1);
-
-  state = portal.weekendState(new Date('2026-12-27T20:00:00Z'));
-  assert.equal(state.active, false);
-  assert.equal(state.remainingSeconds, 4 * 86400);
-  assert.equal(state.remainingLabel, '4d 00:00:00');
-  assert.equal(state.targetAt, '2026-12-31T20:00:00.000Z');
-
-  state = portal.weekendState(new Date('2026-12-30T21:00:00Z'));
-  assert.equal(state.active, false);
-  assert.equal(state.remainingSeconds, 23 * 3600);
-  assert.equal(state.targetAt, '2026-12-31T20:00:00.000Z');
+test('Portal does not advertise an unenforced weekend EXP bonus', () => {
+  assert.equal(portal.weekendState, undefined);
+  for (const file of [
+    ['lib', 'portal-v4.js'], ['lib', 'portal-v5.js'], ['public', 'js', 'muazzam-portal.js'],
+    ['views', 'home_portal.ejs'], ['views', 'guides.ejs'],
+    ['views', 'partials', 'portal_sidebar_left.ejs'], ['views', 'partials', 'portal_sidebar_right.ejs'],
+    ['views', 'partials', 'site_head.ejs']
+  ]) {
+    const source = read(...file);
+    assert.ok(!/Weekend 100x|100x weekend|100x Weekend|\b100x\b/i.test(source), file.join('/') + ' must not advertise unenforced 100x');
+  }
 });
 
 test('LIVE_RATES matches the applied Common.dat / Command.dat values', () => {
   assert.deepEqual(portal.LIVE_RATES, {
     baseExp: 75,
-    weekendExp: 100,
     itemDropRate: 65,
     moneyAmountDropRate: 5000,
     zenMultiplier: 50,
@@ -70,8 +51,7 @@ test('LIVE_RATES matches the applied Common.dat / Command.dat values', () => {
     resetLevel: 350,
     resetCostZen: 5000000,
     resetLimit: 20,
-    resetPoints: { DW: 300, DK: 350, FE: 350, MG: 400 },
-    weekendWindow: 'Fri 00:00 - Mon 00:00 GMT+4'
+    resetPoints: { DW: 300, DK: 350, FE: 350, MG: 400 }
   });
 });
 
@@ -91,9 +71,8 @@ test('did-you-know tips carry only real 0.97.57 facts', () => {
   assert.match(tips, /MU Helper/);
   assert.match(tips, /5 stat points per level/);
   assert.match(tips, /Magic Gladiators earn 7/);
-  assert.match(tips, /Weekend 100x/);
-  assert.match(tips, /75x to 100x/);
-  assert.match(tips, /Asia\/Baku \(GMT\+4\)/);
+  assert.match(tips, /Base EXP is 75x/);
+  assert.doesNotMatch(tips, /100x/i);
   assert.match(tips, /ItemDropRate=65/);
   assert.match(tips, /50x base/);
 });
@@ -127,7 +106,7 @@ test('Portal v5 home exposes the A+C editorial modules and hero art slots', () =
     'Classic Patch Timeline', '0.97k', '0.97.57', 'mzp-timeline',
     '/themes/muazzam/art/hero-classic.webp', '/themes/muazzam/art/card-community.webp', '/themes/muazzam/art/card-guides.webp',
     "const portalGuideUrl = '/guides';", 'href="/players/search"', 'href="<%= portalMarketUrl %>"',
-    'https://discord.gg/ndh9aMhT9a', 'id="support"'
+    'discordInviteUrl', 'id="support"'
   ]) {
     assert.ok(home.includes(text), 'home_portal.ejs missing: ' + text);
   }
@@ -138,15 +117,17 @@ test('Portal v5 home exposes the A+C editorial modules and hero art slots', () =
   const left = read('views', 'partials', 'portal_sidebar_left.ejs');
   for (const text of [
     'PLAY IN BROWSER', 'href="/play"', '>News<', 'Wiki &amp; Guides', '>Market<', '>Rankings<', '>Download<',
-    'Server Status', 'Players online', '75x / 100x Weekend', '350 / Cap 20', 'No Pay-to-Win', 'playersOnline'
+    'Server Status', 'Players online', '<dt>EXP</dt><dd>75x</dd>', '350 / Cap 20', 'No Pay-to-Win', 'playersOnline', 'mzpCanPlay'
   ]) assert.ok(left.includes(text), 'left sidebar missing: ' + text);
 
   const right = read('views', 'partials', 'portal_sidebar_right.ejs');
   for (const text of [
-    'Asia/Baku (GMT+4)', 'Weekend 100x', 'Fri 00:00', 'Mon 00:00 Asia/Baku', 'Discord',
-    '#chatting', '#lfp', '#selling', '#buying', 'https://discord.gg/ndh9aMhT9a',
+    'Asia/Baku (GMT+4)', 'Discord', 'discordInviteUrl',
+    '#chatting', '#lfp', '#selling', '#buying',
     'Top 5', '/character/<%= encodeURIComponent(row.Name) %>', 'portalTopPlayers'
   ]) assert.ok(right.includes(text), 'right sidebar missing: ' + text);
+  assert.ok(!right.includes('Weekend 100x'));
+  assert.ok(!right.includes('data-mzp-weekend'));
 
   const footer = read('views', 'partials', 'portal_footer.ejs');
   assert.ok(!footer.includes('44405') && !footer.includes('55901'), 'footer hides internal ports');
@@ -157,7 +138,8 @@ test('Portal top bar keeps concise links, Discord invite and conditional PLAY', 
   for (const text of ['NEWS', 'GUIDES', 'MARKET', 'RANKINGS', 'DOWNLOAD', 'DISCORD', 'SUPPORT', 'CREATE ACCOUNT', 'LOGIN']) {
     assert.ok(header.includes('>' + text + '<'), 'top bar missing: ' + text);
   }
-  assert.ok(header.includes('https://discord.gg/ndh9aMhT9a'));
+  assert.ok(header.includes('discordInviteUrl'));
+  assert.ok(!header.includes(['ndh9a', 'MhT9a'].join('')));
   assert.ok(header.includes('href="<%= mzpPortalGuides %>"') && header.includes('>GUIDES</a>'));
   assert.ok(header.includes('href="<%= mzpPortalMarket %>"') && header.includes('>MARKET</a>'));
   assert.match(header, /playEnabled[\s\S]*href="\/play"/);
@@ -165,13 +147,30 @@ test('Portal top bar keeps concise links, Discord invite and conditional PLAY', 
 
 test('home route passes live Portal v5 data and shared chrome', () => {
   const server = read('server.js');
-  assert.match(server, /portalV4\.weekendState\(now\)/);
+  assert.doesNotMatch(server, /weekendState/);
   assert.match(server, /portalV4\.bakuClock\(now\)/);
   assert.match(server, /portalTips: portalV4\.PORTAL_TIPS/);
   assert.match(server, /classProfiles: portalV5\.CLASS_PROFILES/);
   assert.match(server, /patchTimeline: portalV5\.PATCH_TIMELINE/);
   assert.match(server, /async function buildPortalChrome/);
   assert.match(server, /portalTopPlayers: rankingView/);
+  assert.match(server, /async function fetchPortalTopPlayers\(limit = 5\)/);
+  assert.match(server, /const rankingView = await fetchPortalTopPlayers\(10\);/);
+  assert.match(server, /LIMIT \$\{safeLimit\}/);
+});
+
+test('Discord invite is configured via environment and never hardcoded', () => {
+  const server = read('server.js');
+  assert.match(server, /process\.env\.DISCORD_INVITE_URL/);
+  assert.match(server, /res\.locals\.discordInviteUrl = DISCORD_INVITE_URL/);
+  for (const file of [
+    ['views', 'home_portal.ejs'], ['views', 'guides.ejs'], ['views', 'market.ejs'],
+    ['views', 'partials', 'portal_header.ejs'], ['views', 'partials', 'portal_sidebar_right.ejs']
+  ]) {
+    const source = read(...file);
+    assert.ok(source.includes('discordInviteUrl'), file.join('/') + ' must read discordInviteUrl');
+    assert.ok(!source.includes(['ndh9a', 'MhT9a'].join('')), file.join('/') + ' must not hardcode the placeholder invite');
+  }
 });
 
 test('guides, market, character and player search routes expose real read-only data', () => {
@@ -193,11 +192,11 @@ test('guides, market, character and player search routes expose real read-only d
 
   const guides = read('views', 'guides.ejs');
   for (const text of [
-    'Starter Guide', '75x', '100x weekend', 'Friday 00:00', 'Monday 00:00',
-    'Asia/Baku (GMT+4)', 'ItemDropRate=65', '~32.5%', 'ItmRate=200', '50x Zen', '350 reset',
+    'Starter Guide', '75x', 'AddExperienceRate_AL0..3=75',
+    'ItemDropRate=65', '~32.5%', 'ItmRate=200', '50x Zen', '350 reset',
     '5M Zen', '5,000,000 Zen', 'DW 300, DK 350, FE 350, MG 400', 'Limit 20',
     'F9', 'MU Helper', 'href="/play"', 'href="/download"', 'href="/register"',
-    '/players/search', 'https://discord.gg/ndh9aMhT9a',
+    '/players/search', 'discordInviteUrl',
     'data-mzp-calculator', 'Reset Calculator', 'Chaos Mix Reference', 'Verify In-Game',
     'Formula Reference', 'id="rates"', 'id="reset-calculator"', 'id="chaos-mix"', 'id="formulas"'
   ]) {

@@ -74,8 +74,11 @@ function baseLocals(extra) {
     encodeURIComponent,
     playersOnline: 14,
     serverClockBaku: '12:34:56',
-    weekendEvent: { active: false, remainingLabel: '1d 00:00:00', stateLabel: 'STARTS IN', windowLabel: 'Fri 00:00 - Mon 00:00 GMT+4' },
     portalTopPlayers: [],
+    discordInviteUrl: '',
+    turnstileSiteKey: '',
+    timeZone: '',
+    currentQuery: {},
     ...extra
   };
 }
@@ -128,7 +131,7 @@ test('Market v1 is Discord-linked and read-only with zero DB mutations', () => {
   assert.match(server, /app\.get\('\/market'/);
   const market = read('views', 'market.ejs');
   for (const text of [
-    'Market', '#selling', '#buying', 'https://discord.gg/ndh9aMhT9a',
+    'Market', '#selling', '#buying', 'discordInviteUrl',
     'No Pay-to-Win', 'Zen', 'Market v1', 'no escrow', 'P2P', '/players/search', '/guides#rates'
   ]) {
     assert.ok(market.includes(text), 'market.ejs missing: ' + text);
@@ -324,6 +327,9 @@ test('guides calculator markup, browser tools and A+C layout contracts are wired
   assert.match(css, /@media \(max-width: 767px\)/);
   assert.match(css, /min-height: 44px/);
   assert.match(css, /overflow-x: hidden/);
+  assert.match(css, /\.mzp-stat-fill--pct-100 \{ width: 100%; \}/);
+  assert.match(css, /\.mzp-stat-fill--pct-0 \{ width: 0%; \}/);
+  assert.match(css, /\.mzp-actions--center \{ justify-content: center; \}/);
 
   const artReadme = read('public', 'themes', 'muazzam', 'art', 'README.md');
   for (const slot of ['hero-classic.webp', 'card-community.webp', 'card-guides.webp']) {
@@ -366,11 +372,17 @@ test('EJS views render with real-shaped mock data and no private fields', async 
   assert.match(homeHtml, /data-mzp-classes/);
   assert.match(homeHtml, /href="\/character\/SampleName"/);
   assert.ok(!homeHtml.includes('secret-account-id'));
+  assert.ok(!/100x/i.test(homeHtml), 'home must not advertise an unenforced 100x rate');
+  assert.ok(!homeHtml.includes('discord.gg'), 'home must hide Discord links when the invite is unset');
 
   const marketHtml = await ejs.renderFile(path.join(WEB, 'views', 'market.ejs'), baseLocals({ ...common, page: 'market' }));
   assert.match(marketHtml, /#selling/);
   assert.match(marketHtml, /#buying/);
-  assert.match(marketHtml, /discord\.gg\/ndh9aMhT9a/);
+  assert.ok(!marketHtml.includes('discord.gg'), 'market must hide Discord links when the invite is unset');
+  const marketWithDiscord = await ejs.renderFile(path.join(WEB, 'views', 'market.ejs'), baseLocals({
+    ...common, page: 'market', discordInviteUrl: 'https://discord.gg/test-invite'
+  }));
+  assert.match(marketWithDiscord, /href="https:\/\/discord\.gg\/test-invite"/);
 
   const guidesHtml = await ejs.renderFile(path.join(WEB, 'views', 'guides.ejs'), baseLocals({ ...common, page: 'guides', rates: portalV5.LIVE_RATES }));
   assert.match(guidesHtml, /Reset Calculator/);
@@ -378,6 +390,11 @@ test('EJS views render with real-shaped mock data and no private fields', async 
   assert.match(guidesHtml, /data-points-mg="400"/);
   assert.match(guidesHtml, /~32\.5%/);
   assert.match(guidesHtml, /Verify In-Game/);
+  assert.ok(!guidesHtml.includes('discord.gg'), 'guides must hide Discord links when the invite is unset');
+  const guidesWithDiscord = await ejs.renderFile(path.join(WEB, 'views', 'guides.ejs'), baseLocals({
+    ...common, page: 'guides', rates: portalV5.LIVE_RATES, discordInviteUrl: 'https://discord.gg/test-invite'
+  }));
+  assert.match(guidesWithDiscord, /href="https:\/\/discord\.gg\/test-invite"/);
 
   const profileHtml = await ejs.renderFile(path.join(WEB, 'views', 'character_profile.ejs'), baseLocals({
     ...common, page: 'character', notFound: false, character: built
@@ -387,6 +404,8 @@ test('EJS views render with real-shaped mock data and no private fields', async 
   assert.match(profileHtml, /12 \/ 20/);
   assert.match(profileHtml, /data-equip-slot="0"/);
   assert.match(profileHtml, /Unknown item \(15:31\)/);
+  assert.match(profileHtml, /class="mzp-stat-fill mzp-stat-fill--pct-100" data-stat-pct="100"/);
+  assert.ok(!/style\s*=/.test(profileHtml), 'profile must not emit CSP-blocked inline styles');
   for (const secret of ['secret-account-id', 'private@example.com', 'hunter2']) {
     assert.ok(!profileHtml.includes(secret), 'profile view leaked ' + secret);
   }
@@ -395,6 +414,42 @@ test('EJS views render with real-shaped mock data and no private fields', async 
     ...common, page: 'character', notFound: true, queryName: '', character: null
   }));
   assert.match(notFoundHtml, /Character Not Found/);
+});
+
+test('Portal chrome gates browser play and Discord links on configuration', async () => {
+  const leftNoPlay = await ejs.renderFile(path.join(WEB, 'views', 'partials', 'portal_sidebar_left.ejs'), baseLocals({ playEnabled: false }));
+  assert.ok(!leftNoPlay.includes('PLAY IN BROWSER'));
+  assert.ok(!leftNoPlay.includes('href="/play"'));
+  const leftPlay = await ejs.renderFile(path.join(WEB, 'views', 'partials', 'portal_sidebar_left.ejs'), baseLocals({ playEnabled: true }));
+  assert.match(leftPlay, /href="\/play"/);
+
+  const headerNoDiscord = await ejs.renderFile(path.join(WEB, 'views', 'partials', 'portal_header.ejs'), baseLocals({ discordInviteUrl: '' }));
+  assert.ok(!headerNoDiscord.includes('>DISCORD<'));
+  assert.ok(!headerNoDiscord.includes('discord.gg'));
+  const headerDiscord = await ejs.renderFile(path.join(WEB, 'views', 'partials', 'portal_header.ejs'), baseLocals({ discordInviteUrl: 'https://discord.gg/test-invite' }));
+  assert.match(headerDiscord, /href="https:\/\/discord\.gg\/test-invite"[^>]*>DISCORD</);
+
+  const rightNoDiscord = await ejs.renderFile(path.join(WEB, 'views', 'partials', 'portal_sidebar_right.ejs'), baseLocals({ discordInviteUrl: '' }));
+  assert.ok(!rightNoDiscord.includes('#chatting'));
+  const rightDiscord = await ejs.renderFile(path.join(WEB, 'views', 'partials', 'portal_sidebar_right.ejs'), baseLocals({ discordInviteUrl: 'https://discord.gg/test-invite' }));
+  assert.match(rightDiscord, /href="https:\/\/discord\.gg\/test-invite"/);
+});
+
+test('character profile loads portal CSS on classic and daedalus themes', async () => {
+  for (const theme of ['classic', 'daedalus-dk']) {
+    const html = await ejs.renderFile(path.join(WEB, 'views', 'character_profile.ejs'), baseLocals({
+      siteSettings: { theme },
+      page: 'character',
+      notFound: true,
+      queryName: '',
+      character: null,
+      playEnabled: false
+    }));
+    assert.match(html, /\/themes\/muazzam\/tokens\.css/);
+    assert.match(html, /\/css\/muazzam-portal\.css/);
+    assert.match(html, /class="[^"]*theme-muazzam-portal/);
+    assert.ok(!html.includes('/assets/css/bootstrap.min.css'), 'portal tokens import bootstrap in a layer instead of duplicate links');
+  }
 });
 
 test('Portal v5 native interaction, safe-area and typography contracts hold', () => {

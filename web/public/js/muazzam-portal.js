@@ -59,40 +59,6 @@
     window.setInterval(updateClock, 1000);
   }
 
-  /* Weekend 100x: Friday 00:00 to Monday 00:00 in Asia/Baku (GMT+4) */
-  var weekendEls = Array.prototype.slice.call(document.querySelectorAll('[data-mzp-weekend]'));
-  var weekendState = function (nowMs) {
-    var shifted = new Date(nowMs + BAKU_OFFSET_MS);
-    var day = shifted.getUTCDay();
-    var active = day === 5 || day === 6 || day === 0;
-    var daysUntilTarget = active ? (day === 5 ? 3 : day === 6 ? 2 : 1) : (5 - day + 7) % 7;
-    var targetMs = Date.UTC(
-      shifted.getUTCFullYear(),
-      shifted.getUTCMonth(),
-      shifted.getUTCDate() + daysUntilTarget,
-      0, 0, 0
-    ) - BAKU_OFFSET_MS;
-    return {
-      active: active,
-      remainingSeconds: Math.max(0, Math.floor((targetMs - nowMs) / 1000))
-    };
-  };
-  var updateWeekend = function () {
-    if (!weekendEls.length) return;
-    var state = weekendState(Date.now());
-    weekendEls.forEach(function (el) {
-      el.classList.toggle('is-active', state.active);
-      var timer = el.querySelector('[data-mzp-weekend-timer]');
-      if (timer) timer.textContent = formatDuration(state.remainingSeconds);
-      var label = el.querySelector('[data-mzp-weekend-state]');
-      if (label) label.textContent = state.active ? 'ACTIVE · ENDS IN' : 'STARTS IN';
-    });
-  };
-  if (weekendEls.length) {
-    updateWeekend();
-    window.setInterval(updateWeekend, 1000);
-  }
-
   /* Scheduled event countdowns from the real events config */
   var countdowns = Array.prototype.slice.call(document.querySelectorAll('[data-countdown]'));
   var updateCountdowns = function () {

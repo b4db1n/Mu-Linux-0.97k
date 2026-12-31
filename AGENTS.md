@@ -32,7 +32,7 @@ The `mu-web` portal theme is implemented in:
 Keep the existing `classic` and `daedalus-*` themes intact.
 
 ## Pending items
-- Replace the placeholder Discord invite URL (`portalDiscordUrl`) in `web/views/home_portal.ejs` with the real invite.
+- Configure the community Discord invite with the `DISCORD_INVITE_URL` environment variable; when unset, the portal renders without Discord links.
 - Optional hero artwork drop-ins: `hero-classic.webp`, `hero-rates.webp`, `hero-webgpu.webp` under `web/public/themes/muazzam/` (see its `README.md`).
 - Configure Caddy HTTPS for `https://classic.muazzam.online` (required for the WebGPU browser client).
 - Plan and execute post-trial EU VPS migration before the 30-day Oracle trial expires.

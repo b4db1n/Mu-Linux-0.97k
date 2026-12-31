@@ -111,6 +111,10 @@ const geoEnabled = isGeoEnabled();
 const acquisitionEnabled = envOn(process.env.ACQUISITION_TRACKING);
 const rankingsResetsFirst = envOn(process.env.RANKINGS_RESETS_FIRST);
 const turnstileRequired = envOn(TURNSTILE_REQUIRED) || String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+const DISCORD_INVITE_URL = (() => {
+  const value = String(process.env.DISCORD_INVITE_URL || '').trim();
+  return /^https:\/\/(?:discord\.gg\/[A-Za-z0-9-]+|discord\.com\/invite\/[A-Za-z0-9-]+)$/.test(value) ? value : '';
+})();
 if (Boolean(TURNSTILE_SITE_KEY) !== Boolean(TURNSTILE_SECRET_KEY)) {
   console.warn('mu-web: TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be configured together');
 }
@@ -910,14 +914,16 @@ async function fetchPlayersOnline() {
   }
 }
 
-async function fetchPortalTopPlayers() {
+async function fetchPortalTopPlayers(limit = 5) {
+  const numericLimit = Number(limit);
+  const safeLimit = Number.isFinite(numericLimit) ? Math.min(10, Math.max(1, Math.trunc(numericLimit))) : 5;
   try {
     const [ranking] = await pool.query(
       `SELECT Name, cLevel, ResetCount, GrandResetCount, Class
        FROM \`Character\`
        WHERE Class IN (${ACTIVE_CLASSES.map(() => '?').join(',')})
        ORDER BY GrandResetCount DESC, ResetCount DESC, cLevel DESC, Experience DESC
-       LIMIT 5`,
+       LIMIT ${safeLimit}`,
       ACTIVE_CLASSES
     );
     return ranking.map((row) => ({
@@ -935,7 +941,6 @@ async function buildPortalChrome(now = new Date()) {
   return {
     playersOnline,
     portalTopPlayers,
-    weekendEvent: portalV4.weekendState(now),
     serverClockBaku: portalV4.bakuClock(now)
   };
 }
@@ -1088,6 +1093,7 @@ app.use((req, res, next) => {
   res.locals.session = req.session;
   // Versión web del cliente publicada: el menú muestra "Jugar".
   res.locals.playEnabled = !!playFiles;
+  res.locals.discordInviteUrl = DISCORD_INVITE_URL;
   // "play": el login o el registro se abrieron desde Jugar y vuelven al juego.
   const nextPage = (req.body && req.body.next) || req.query.next;
   res.locals.next = nextPage === 'play' && playFiles ? 'play' : '';
@@ -1220,7 +1226,7 @@ app.get('/', async (req, res) => {
     excerpt: makeExcerpt(row.body),
     featuredImage: Number(row.body_is_html) === 1 ? extractFirstImage(newsBodyForDisplay(row)) : ''
   }));
-  const rankingView = await fetchPortalTopPlayers();
+  const rankingView = await fetchPortalTopPlayers(10);
   const playersOnline = await fetchPlayersOnline();
   const timeOptions = resolvedTimeZone
     ? { hour12: false, timeZone: resolvedTimeZone }
@@ -1244,7 +1250,6 @@ app.get('/', async (req, res) => {
       remainingSeconds: diffSeconds
     };
   }).filter(Boolean);
-  const weekendEvent = portalV4.weekendState(now);
   const serverClockBaku = portalV4.bakuClock(now);
 
   res.render('home', {
@@ -1254,7 +1259,6 @@ app.get('/', async (req, res) => {
     portalTopPlayers: rankingView,
     serverTime,
     events,
-    weekendEvent,
     serverClockBaku,
     portalTips: portalV4.PORTAL_TIPS,
     classProfiles: portalV5.CLASS_PROFILES,

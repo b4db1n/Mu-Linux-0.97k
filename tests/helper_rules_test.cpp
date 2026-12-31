@@ -70,6 +70,16 @@ TEST(HelperRules, EachBlockerAloneBlocks)
     }
     {
         HelperRules::GateState state = InGame();
+        state.questPanelOpen = true;
+        EXPECT_TRUE(HelperRules::IsBlocked(state));
+    }
+    {
+        HelperRules::GateState state = InGame();
+        state.goldenArcherPanelOpen = true;
+        EXPECT_TRUE(HelperRules::IsBlocked(state));
+    }
+    {
+        HelperRules::GateState state = InGame();
         state.moveListOpen = true;
         EXPECT_TRUE(HelperRules::IsBlocked(state));
     }

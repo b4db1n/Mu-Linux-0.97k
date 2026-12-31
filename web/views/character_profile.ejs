@@ -13,7 +13,7 @@
           <div class="mzp-empty-state">
             <p class="mzp-empty-state__title">Check the name and try again</p>
             <p>Character names use 4&ndash;10 letters, numbers, or underscores.</p>
-            <div class="mzp-actions" style="justify-content: center;">
+            <div class="mzp-actions mzp-actions--center">
               <a class="mzp-btn mzp-btn--primary" href="/players/search">SEARCH PLAYERS</a>
               <a class="mzp-btn" href="/">HOME</a>
             </div>
@@ -62,14 +62,15 @@
                 <span class="mzp-badge"><%= character.className %></span>
               </div>
               <div class="mzp-stat-grid">
-                <% character.stats.forEach(function(stat) { %>
+                <% character.stats.forEach(function(stat) {
+                     const statPct = Math.max(0, Math.min(100, Math.round(Number(stat.pct) || 0))); %>
                   <div class="mzp-stat-row">
                     <div class="mzp-stat-label">
                       <span><%= stat.label %> (<%= stat.key %>)</span>
                       <strong><%= stat.value %></strong>
                     </div>
                     <div class="mzp-stat-track" role="img" aria-label="<%= stat.label %>: <%= stat.value %>">
-                      <span class="mzp-stat-fill" style="width: <%= stat.pct %>%;"></span>
+                      <span class="mzp-stat-fill mzp-stat-fill--pct-<%= statPct %>" data-stat-pct="<%= statPct %>"></span>
                     </div>
                   </div>
                 <% }); %>
@@ -82,7 +83,7 @@
                 <h2 class="mzp-panel-title" id="mzp-profile-equip-title">Equipment</h2>
                 <span class="mzp-badge">In-game order</span>
               </div>
-              <p class="mzp-meta-note" style="margin-top: 0;">Read-only equipment slots decoded from the 0.97k inventory blob (10-byte stride, slots 0&ndash;11). Empty and undecodable slots stay labeled rather than guessed.</p>
+              <p class="mzp-meta-note mzp-meta-note--tight">Read-only equipment slots decoded from the 0.97k inventory blob (10-byte stride, slots 0&ndash;11). Empty and undecodable slots stay labeled rather than guessed.</p>
               <% if (!character.equipment.available) { %>
                 <p class="mzp-inline-note">Inventory data is unavailable for this character; slot labels are shown without item data.</p>
               <% } %>

@@ -1,6 +1,6 @@
 <%
   // Portal v5 top bar: obsidian/burgundy frame with concise navigation.
-  const mzpPortalDiscord = 'https://discord.gg/ndh9aMhT9a';
+  const mzpPortalDiscord = (typeof discordInviteUrl !== 'undefined' && discordInviteUrl) ? discordInviteUrl : '';
   const mzpPortalGuides = '/guides';
   const mzpPortalMarket = '/market';
   const mzpHeaderPage = typeof page !== 'undefined' ? page : '';
@@ -28,7 +28,7 @@
       <a href="<%= mzpPortalMarket %>"<%= mzpHeaderPage === 'market' ? ' aria-current="page"' : '' %>>MARKET</a>
       <a href="/rankings"<%= mzpHeaderPage === 'rankings' ? ' aria-current="page"' : '' %>>RANKINGS</a>
       <a href="/download"<%= mzpHeaderPage === 'download' ? ' aria-current="page"' : '' %>>DOWNLOAD</a>
-      <a href="<%= mzpPortalDiscord %>" target="_blank" rel="noopener noreferrer">DISCORD</a>
+      <% if (mzpPortalDiscord) { %><a href="<%= mzpPortalDiscord %>" target="_blank" rel="noopener noreferrer">DISCORD</a><% } %>
       <a href="/#support">SUPPORT</a>
       <span class="mzp-nav__mobile-actions">
         <% if (session && session.user) { %>

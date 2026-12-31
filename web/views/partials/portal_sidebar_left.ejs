@@ -1,15 +1,18 @@
 <%
   // Portal v5 left sidebar (C): primary CTA, section nav, real server status.
   const mzpLeftPage = typeof page !== 'undefined' ? page : '';
+  const mzpCanPlay = (typeof playEnabled !== 'undefined' && playEnabled);
   const mzpLeftOnline = (typeof playersOnline === 'number' && Number.isFinite(playersOnline)) ? playersOnline : null;
   const mzpLeftOnlineText = mzpLeftOnline === null ? '—' : String(mzpLeftOnline);
 %>
 <aside class="mzp-sidebar mzp-sidebar--left" aria-label="Realm navigation and status">
+  <% if (mzpCanPlay) { %>
   <a class="mzp-side-cta" href="/play">
     <span class="mzp-side-cta__kicker">WebGPU client</span>
     <span class="mzp-side-cta__label">PLAY IN BROWSER</span>
     <span class="mzp-side-cta__arrow" aria-hidden="true">&rarr;</span>
   </a>
+  <% } %>
 
   <nav class="mzp-side-nav" aria-label="Portal sections">
     <p class="mzp-side-heading">Explore</p>
@@ -27,7 +30,7 @@
       <strong data-mzp-online><%= mzpLeftOnlineText %></strong>
     </p>
     <dl class="mzp-side-status">
-      <div><dt>EXP</dt><dd>75x / 100x Weekend</dd></div>
+      <div><dt>EXP</dt><dd>75x</dd></div>
       <div><dt>Reset</dt><dd>350 / Cap 20</dd></div>
       <div><dt>Shop</dt><dd>No Pay-to-Win</dd></div>
     </dl>

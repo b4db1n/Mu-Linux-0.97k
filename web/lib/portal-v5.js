@@ -8,7 +8,6 @@
 const portalV4 = require('./portal-v4');
 const portalTools = require('../public/js/portal-tools');
 
-const DISCORD_INVITE = 'https://discord.gg/ndh9aMhT9a';
 const CHARACTER_NAME_RE = /^[A-Za-z0-9_]{4,10}$/;
 const INVENTORY_STRIDE_BYTES = 10;
 const INVENTORY_EQUIP_SLOTS = 12;
@@ -94,7 +93,7 @@ const PATCH_TIMELINE = Object.freeze([
     id: 'vanilla-plus',
     tag: 'Vanilla+',
     title: 'Fair, readable balance',
-    text: '75x base EXP (100x weekend), ItemDropRate=65, reset at Lv. 350 for 5,000,000 Zen, cap 20.'
+    text: '75x base EXP (AddExperienceRate_AL0..3=75), ItemDropRate=65, reset at Lv. 350 for 5,000,000 Zen, cap 20.'
   },
   {
     id: 'mu-helper',
@@ -219,7 +218,6 @@ function buildPublicCharacter(row, options) {
 }
 
 module.exports = {
-  DISCORD_INVITE,
   CHARACTER_NAME_RE,
   INVENTORY_STRIDE_BYTES,
   INVENTORY_EQUIP_SLOTS,

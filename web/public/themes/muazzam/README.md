@@ -14,7 +14,7 @@ Flagship dark-fantasy portal theme for **MUAZZAM Online: Classic** (0.97.57 Vani
 | Parchment | `#e8dec8` | Body text |
 | Muted | `#9e9585` | Secondary text and labels |
 | Arcane blue | `#3fa9ff` | Sparing accent on the hero CTA, play dial and focus glow |
-| Online green | `#48d17c` | Online count and live weekend state |
+| Online green | `#48d17c` | Online count and live server status |
 
 Typography: **Cinzel** for display headings, navigation, labels and buttons; **Noto Sans** for UI and body copy. Both are self-hosted under `fonts/` (SIL Open Font License: `OFL-Cinzel.txt`, `OFL-NotoSans.txt`).
 
@@ -45,6 +45,6 @@ The files currently in `art/` are temporary WebP copies of the v3 artwork so eve
 
 - `/` — 3-column hero (action rail / banner slot / real server status + events), 5-card quick strip, 3-column bento (latest news / PLAY NOW dial with real online count and live Asia/Baku GMT+4 clock / real top 5 players), rotating `DID YOU KNOW?` tips bar.
 - `/players/search?q=...` — read-only player directory from MySQL: class, level, resets, guild and live online status, with clean empty states.
-- `/guides` (and `/rates` → 301 `/guides#rates`) — Starter Guide + exact live rates/rules from `Common.dat` / `Command.dat`: `75x` base / `100x weekend`, `ItemDropRate=65`, `50x Zen`, `350 reset` / `5M Zen` / `DW 300, DK 350, FE 350, MG 400` / `Limit 20`.
+- `/guides` (and `/rates` → 301 `/guides#rates`) — Starter Guide + exact live rates/rules from `Common.dat` / `Command.dat`: `75x` base EXP, `ItemDropRate=65`, `50x Zen`, `350 reset` / `5M Zen` / `DW 300, DK 350, FE 350, MG 400` / `Limit 20`.
 
-Every number is live data or a documented 0.97.57 fact: online counts come from MySQL `MEMB_STAT`, top players from `Character`, events from `web/config/events.json`, and countdown clocks use Asia/Baku (GMT+4). Weekend 100x runs Friday 00:00 to Monday 00:00 Asia/Baku. Mobile below 768px stacks vertically with touch targets of at least 44px and no horizontal overflow.
+Every number is live data or a documented 0.97.57 fact: online counts come from MySQL `MEMB_STAT`, top players from `Character`, events from `web/config/events.json`, and countdown clocks use Asia/Baku (GMT+4). Mobile below 768px stacks vertically with touch targets of at least 44px and no horizontal overflow.

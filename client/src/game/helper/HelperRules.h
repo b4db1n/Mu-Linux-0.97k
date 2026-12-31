@@ -17,6 +17,8 @@ struct GateState
     bool errorMessage = false;
     bool textFocus = false;      // chat/text input or window text focus
     bool panelOpen = false;      // inventory, trade, shop, warehouse, event windows
+    bool questPanelOpen = false;
+    bool goldenArcherPanelOpen = false;
     bool moveListOpen = false;
     bool eventTimerOpen = false;
 };
@@ -30,6 +32,8 @@ inline bool IsBlocked(const GateState& state)
            state.errorMessage ||
            state.textFocus ||
            state.panelOpen ||
+           state.questPanelOpen ||
+           state.goldenArcherPanelOpen ||
            state.moveListOpen ||
            state.eventTimerOpen;
 }

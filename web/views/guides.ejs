@@ -1,9 +1,9 @@
 <%- include('partials/site_head', { pageTitle, page }) %>
 <%
   const guideDocsUrl = 'https://mu-linux.com/en/docs/';
-  const guideDiscordUrl = 'https://discord.gg/ndh9aMhT9a';
+  const guideDiscordUrl = (typeof discordInviteUrl !== 'undefined' && discordInviteUrl) ? discordInviteUrl : '';
   const guideRates = (typeof rates !== 'undefined' && rates) ? rates : {
-    baseExp: 75, weekendExp: 100, itemDropRate: 65, moneyAmountDropRate: 5000,
+    baseExp: 75, itemDropRate: 65, moneyAmountDropRate: 5000,
     zenMultiplier: 50, maxLevel: 400, resetLevel: 350, resetCostZen: 5000000,
     resetLimit: 20, resetPoints: { DW: 300, DK: 350, FE: 350, MG: 400 }
   };
@@ -47,14 +47,14 @@
             </li>
             <li>
               <strong>Level up faster</strong>
-              <span>Base EXP is <strong><%= guideRates.baseExp %>x</strong>, and <strong>Weekend 100x</strong> raises it to <strong><%= guideRates.weekendExp %>x</strong> from Friday 00:00 to Monday 00:00 Asia/Baku (GMT+4). Press <kbd>F9</kbd> to toggle the MU Helper master switch (auto-attack, auto-potion, and auto-pickup are opt-in).</span>
+              <span>Base EXP is <strong><%= guideRates.baseExp %>x</strong> (<code>AddExperienceRate_AL0..3=75</code>). Press <kbd>F9</kbd> to toggle the MU Helper master switch (auto-attack, auto-potion, and auto-pickup are opt-in).</span>
             </li>
             <li>
               <strong>Reset at Lv. 350</strong>
               <span>Use <code>/reset</code> at level 350 with 5,000,000 Zen. The character returns to Lv. 1, stats reset, and you gain class points: DW 300, DK 350, FE 350, MG 400 per reset. Reset limit is <%= guideRates.resetLimit %>.</span>
             </li>
           </ol>
-          <p class="mzp-guide-note">Official documentation: <a href="<%= guideDocsUrl %>" target="_blank" rel="noopener noreferrer">mu-linux.com/en/docs/</a>. Need help? Ask in <a href="<%= guideDiscordUrl %>" target="_blank" rel="noopener noreferrer">Discord</a> or search players on <a href="/players/search">PLAYER SEARCH</a>.</p>
+          <p class="mzp-guide-note">Official documentation: <a href="<%= guideDocsUrl %>" target="_blank" rel="noopener noreferrer">mu-linux.com/en/docs/</a>.<% if (guideDiscordUrl) { %> Need help? Ask in <a href="<%= guideDiscordUrl %>" target="_blank" rel="noopener noreferrer">Discord</a> or search players on <a href="/players/search">PLAYER SEARCH</a>.<% } else { %> Search players on <a href="/players/search">PLAYER SEARCH</a>.<% } %></p>
         </article>
 
         <aside class="mzp-panel mzp-guide-facts" aria-labelledby="mzp-facts-title">
@@ -63,7 +63,6 @@
           </div>
           <dl class="mzp-fact-list">
             <div><dt>Base EXP</dt><dd><%= guideRates.baseExp %>x</dd></div>
-            <div><dt>Weekend bonus</dt><dd><%= guideRates.weekendExp %>x</dd></div>
             <div><dt>Max character level</dt><dd><%= guideRates.maxLevel %></dd></div>
             <div><dt>Reset level</dt><dd><%= guideRates.resetLevel %></dd></div>
             <div><dt>Reset cost</dt><dd>5,000,000 Zen</dd></div>
@@ -81,10 +80,9 @@
             <h2 class="mzp-panel-title" id="mzp-rates-title">Rates &amp; Rules</h2>
             <span class="mzp-badge">Live Config</span>
           </div>
-          <p class="mzp-lead">Live values from <code>Common.dat</code> and <code>Command.dat</code> (checked 2026-12-28): <strong>75x</strong> base / <strong>100x weekend</strong>, <strong>ItemDropRate=65</strong>, <strong>50x Zen</strong>, <strong>350 reset</strong> for <strong>5M Zen</strong> (5,000,000 Zen), <strong>DW 300, DK 350, FE 350, MG 400</strong>, and <strong>Limit 20</strong>.</p>
+          <p class="mzp-lead">Live values from <code>Common.dat</code> and <code>Command.dat</code> (checked 2026-12-28): <strong>75x</strong> base EXP, <strong>ItemDropRate=65</strong>, <strong>50x Zen</strong>, <strong>350 reset</strong> for <strong>5M Zen</strong> (5,000,000 Zen), <strong>DW 300, DK 350, FE 350, MG 400</strong>, and <strong>Limit 20</strong>.</p>
           <dl class="mzp-rate-grid" style="margin-top: 12px;">
             <div><dt>Base EXP</dt><dd><strong>75x</strong><small><code>AddExperienceRate_AL0..3=75</code></small></dd></div>
-            <div><dt>Weekend 100x</dt><dd><strong>100x weekend</strong><small>Friday 00:00 to Monday 00:00 Asia/Baku (GMT+4) &middot; <code>AddExperienceRate_AL0..3=100</code></small></dd></div>
             <div><dt>Item Drop Rate</dt><dd><strong>ItemDropRate=65</strong><small><code>ItemDropRate_AL0..3=65</code> — <code>rand % ItmRate &lt; ItemDropRate</code>; about <strong>~32.5%</strong> on common <code>ItmRate=200</code> monsters (65 / 200), varies by monster.</small></dd></div>
             <div><dt>Zen amount</dt><dd><strong>50x Zen</strong><small><code>MoneyAmountDropRate_AL0..3=5000</code> (50&times; base Zen amount)</small></dd></div>
             <div><dt>Max Level</dt><dd><strong>400</strong><small><code>MaxCharacterLevel=400</code></small></dd></div>
@@ -186,7 +184,6 @@
             <li><strong>Reset bonus:</strong> <code>resets &times; class points</code> — DW 300, DK 350, FE 350, MG 400 per reset; cap <strong>Limit 20</strong>.</li>
             <li><strong>Reset cost:</strong> <code>resets &times; 5,000,000 Zen</code> (5M Zen per reset); requires Lv. 350.</li>
             <li><strong>Stat points per level:</strong> 5 for DW, DK, FE; 7 for MG. Max character level: 400.</li>
-            <li><strong>Weekend EXP:</strong> 75x base becomes 100x from Friday 00:00 to Monday 00:00 Asia/Baku (GMT+4).</li>
             <li><strong>MU Helper:</strong> <kbd>F9</kbd> toggles the master switch; auto-attack, auto-potion, and auto-pickup are opt-in.</li>
           </ul>
           <p class="mzp-meta-note">Chaos Mix success rates depend on live server config — verify them in-game (see <a href="#chaos-mix">Chaos Mix Reference</a>).</p>

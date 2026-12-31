@@ -48,6 +48,9 @@ bool Helper_Blocked()
     state.panelOpen = InventoryOpened || CharacterOpened || ShopOpened || WarehouseOpened ||
         ChaosMixOpened || TradeOpened || EventWindowOpened || GuildCreatorOpened ||
         PartyOpened || GuildOpened || ServerDivisionOpened || _g_bEventChipDialogEnable;
+    state.questPanelOpen = (g_csQuest != 0) &&
+        (*(char*)((uintptr_t)g_csQuest + 0x1c87f) != 0);
+    state.goldenArcherPanelOpen = GoldenArcherOpenType != 0 && GoldenArcherOpenType != 3;
     state.moveListOpen = gMoveList.IsOpen();
     state.eventTimerOpen = gEventTimer.IsOpen();
     return HelperRules::IsBlocked(state);
@@ -61,6 +64,7 @@ void Helper_Tick()
 
     const DWORD now = Platform::GetTimer().Ticks();
 
+    // F9 master toggle; benchmark uses F8 so both work in Debug/MU_BENCHMARK.
     if (PressKey(VK_F9)) {
         s_active = !s_active;
         char msg[128];
