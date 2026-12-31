@@ -11,6 +11,7 @@
             <div class="alert alert-danger"><%= t(error) %></div>
           <% } %>
           <form action="/login/code" method="POST">
+            <input type="hidden" name="csrf" value="<%= csrfToken %>" />
             <div class="mb-3">
               <input type="text" class="form-control text-center fs-4" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autofocus required>
             </div>
