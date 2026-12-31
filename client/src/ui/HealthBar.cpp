@@ -197,16 +197,24 @@ void DrawTargetText(const char* name, unsigned level)
     const int lineHeight = (int)((float)gFont.GetHeight() / rateY + 0.999f);
     const int line = lineHeight > 0 ? lineHeight : 1;
     const int textY = HealthBarLayout::TargetY + (HealthBarLayout::TargetHeight - line) / 2;
-    const int boxWidth = (int)((float)HealthBarLayout::TargetWidth * (float)gWindow.GetWidth() / 640.0f);
+    // RenderText forwards p2 to UI_RenderText, which maps any nonzero value to
+    // UI_DrawText iSort=2 (center) and 0 to iSort=1 (left). Compute the centered
+    // x explicitly from the measured width so both shadow and foreground passes
+    // are centered inside the plate without relying on that indirection.
+    SIZE textSize = {};
+    gFont.MeasureText(dc, text, Platform::TextLength(text), &textSize);
+    const int textWidth = (int)((float)textSize.cx / rateX);
+    const int textX = HealthBarLayout::TargetX +
+        (HealthBarLayout::TargetWidth - textWidth) / 2;
 
     const DWORD savedText = m_dwTextColor;
     const DWORD savedBack = m_dwBackColor;
     m_dwBackColor = 0;
     Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
     m_dwTextColor = 0xD0000000u;  // shadow (ABGR)
-    RenderText(HealthBarLayout::TargetX + 1, textY + 1, text, boxWidth, 1, nullptr);
+    RenderText(textX + 1, textY + 1, text, 0, 0, nullptr);
     m_dwTextColor = 0xFFF2EDE8u;  // light silver text (ABGR)
-    RenderText(HealthBarLayout::TargetX, textY, text, boxWidth, 1, nullptr);
+    RenderText(textX, textY, text, 0, 0, nullptr);
     m_dwTextColor = savedText;
     m_dwBackColor = savedBack;
     gFont.SelectFont(dc, oldFont);
