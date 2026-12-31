@@ -66,6 +66,29 @@ body {
   font-size: 14px;
 }
 
+.nav .logout-form {
+  display: inline-flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 0;
+  margin: 0;
+}
+
+.nav .logout-form button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin-left: 12px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
 .hero {
   margin: 24px 0;
 }

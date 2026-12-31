@@ -8,7 +8,8 @@ const rateLimit = require('express-rate-limit');
 const fs = require('fs');
 const path = require('path');
 const { ensureSettings, readSettings, registerSettings } = require('./lib/site-settings');
-const { csrf: settingsCsrf, valid: validCsrf, newToken: newCsrfToken, middleware: adminCsrf, isAdminPath } = require('./lib/csrf');
+const { csrf: settingsCsrf, valid: validCsrf, newToken: newCsrfToken, middleware: csrfMiddleware, isAdminPath } = require('./lib/csrf');
+const { rotateSession, destroySession } = require('./lib/session-rotate');
 const { createAdminLoginGuard } = require('./lib/admin-login-guard');
 const { createTurnstileVerifier } = require('./lib/turnstile');
 const { stripHtml, sanitizeNewsBody, newsBodyForDisplay } = require('./lib/news-content');
@@ -272,8 +273,8 @@ app.use((req, res, next) => {
   }).catch(() => next());
 });
 
-// The session dies on logout and is never created for an anonymous visit.
-// Keep the first external landing in its own cookie until registration.
+// The session dies on logout. Keep the first external landing in its own
+// cookie until registration so acquisition survives session regeneration.
 function sourceFromRequest(req) {
   return decodeSource(readRequestCookie(req.headers.cookie, SOURCE_COOKIE));
 }
@@ -1082,7 +1083,7 @@ app.use(async (req, res, next) => {
   } catch (err) { next(err); }
 });
 registerCatalogs(app);
-app.use(adminCsrf());
+app.use(csrfMiddleware());
 registerSettings(app, { pool, requireAdmin, requirePassword: requireAdminPasswordChange, editorEnabled, editorRequest });
 siteInfo.registerSiteInfo(app, { pool, requireAdmin, requirePassword: requireAdminPasswordChange, csrf: settingsCsrf, validCsrf });
 
@@ -1227,7 +1228,7 @@ app.get('/register', (req, res) => {
   res.render('register', { error: null, page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
 });
 
-app.post('/register', authLimiter, async (req, res) => {
+app.post('/register', authLimiter, async (req, res, next) => {
   const { account, password, confirm, email, name } = req.body;
   const protection = ['password', 'app'].includes(req.body.protection) ? req.body.protection : 'none';
   const secondary = String(req.body.secondary || '');
@@ -1292,17 +1293,27 @@ app.post('/register', authLimiter, async (req, res) => {
     await rememberAccountSource(conn, account, sourceFromRequest(req), true);
 
     await conn.commit();
-    if (protection === 'app') {
-      req.session.user = { id: account };
-      return res.redirect('/account/security/app');
-    }
-    return res.redirect(res.locals.next ? '/login?next=play' : '/login');
   } catch (err) {
     await conn.rollback();
     return res.render('register', { error: 'Error al crear la cuenta.', page: 'register', pageTitle: `${res.locals.appName} - ${res.locals.t('Registro')}` });
   } finally {
     conn.release();
   }
+
+  try {
+    if (protection === 'app') {
+      await rotateSession(req, res, {
+        language: res.locals.language,
+        user: { id: account },
+        session: { totpSetup: { secret: accountSecurity.newSecret() } }
+      });
+      return res.redirect('/account/security/app');
+    }
+    await rotateSession(req, res, { language: res.locals.language });
+  } catch (err) {
+    return next(err);
+  }
+  return res.redirect(res.locals.next ? '/login?next=play' : '/login');
 });
 
 // Verifica la contraseña de la cuenta del juego y, si estaba guardada con el
@@ -1330,7 +1341,7 @@ app.get('/login', (req, res) => {
   res.render('login', { error: null, page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
 });
 
-app.post('/login', authLimiter, async (req, res) => {
+app.post('/login', authLimiter, async (req, res, next) => {
   const { account, password } = req.body;
   if (!account || !password) {
     return res.render('login', { error: 'Completa usuario y contrasena.', page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
@@ -1354,11 +1365,15 @@ app.post('/login', authLimiter, async (req, res) => {
     return res.render('login_code', { error: null, page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
   }
 
-  req.session.user = { id: account };
+  try {
+    await rotateSession(req, res, { language: res.locals.language, user: { id: accountId } });
+  } catch (err) {
+    return next(err);
+  }
   return res.redirect(res.locals.next ? '/jugar/' : '/account');
 });
 
-app.post('/login/code', authLimiter, async (req, res) => {
+app.post('/login/code', authLimiter, async (req, res, next) => {
   const pending = req.session.pendingLogin;
   const pageTitle = `${res.locals.appName} - ${res.locals.t('Ingresar')}`;
   if (!pending || Date.now() - Number(pending.at || 0) > 5 * 60 * 1000) {
@@ -1370,8 +1385,11 @@ app.post('/login/code', authLimiter, async (req, res) => {
     const error = result === 'locked' ? 'Demasiados intentos. Probá de nuevo en unos minutos.' : 'Código incorrecto.';
     return res.render('login_code', { error, page: 'login', pageTitle });
   }
-  delete req.session.pendingLogin;
-  req.session.user = { id: pending.id };
+  try {
+    await rotateSession(req, res, { language: res.locals.language, user: { id: pending.id } });
+  } catch (err) {
+    return next(err);
+  }
   return res.redirect(pending.next ? '/jugar/' : '/account');
 });
 
@@ -1434,7 +1452,16 @@ app.post('/play/ticket', authLimiter, async (req, res) => {
 });
 
 app.get('/logout', (req, res) => {
-  req.session.destroy(() => res.redirect('/'));
+  res.redirect('/');
+});
+
+app.post('/logout', async (req, res, next) => {
+  try {
+    await destroySession(req, res, SESSION_COOKIE_NAME);
+  } catch (err) {
+    return next(err);
+  }
+  return res.redirect('/');
 });
 
 app.get('/account', requireUser, async (req, res) => {
@@ -1472,7 +1499,7 @@ app.get('/account', requireUser, async (req, res) => {
   });
 });
 
-app.post('/account/password', requireUser, authLimiter, async (req, res) => {
+app.post('/account/password', requireUser, authLimiter, async (req, res, next) => {
   const current = String(req.body.current || '');
   const password = String(req.body.password || '');
   const confirm = String(req.body.confirm || '');
@@ -1502,6 +1529,11 @@ app.post('/account/password', requireUser, authLimiter, async (req, res) => {
     [storedPassword.value, accountId]
   );
   if (!result || result.affectedRows === 0) return fail('No se pudo cambiar la contrasena.');
+  try {
+    await rotateSession(req, res, { language: res.locals.language, user: { id: accountId } });
+  } catch (err) {
+    return next(err);
+  }
   return res.redirect(`/account?ok=${encodeURIComponent('Contrasena actualizada.')}`);
 });
 

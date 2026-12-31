@@ -13,6 +13,7 @@
             <div class="alert alert-danger"><%= t(error) %></div>
           <% } %>
           <form action="/login" method="POST">
+            <input type="hidden" name="csrf" value="<%= csrfToken %>" />
             <% if (next) { %><input type="hidden" name="next" value="<%= next %>"><% } %>
             <div class="mb-3">
               <input type="text" class="form-control" name="account" placeholder="<%= t("Usuario") %>" required>
