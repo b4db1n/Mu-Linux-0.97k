@@ -42,6 +42,7 @@ struct CatalogMonster
     bool  Present;
     BYTE  Kind;          // 0 NPC, 1 monstruo, 0xFF = el vanilla
     bool  Golden;
+    WORD  Level;         // Monster.txt level (0 = missing)
     float Scale;         // 0 = la vanilla
     int   Model;         // slot de modelo, -1 = el vanilla
     char  Name[32];

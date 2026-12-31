@@ -2,7 +2,9 @@
 #include "render/Gfx.h"
 #include "platform/Text.h"
 #include "ui/HealthBar.h"
+#include "ui/TargetPlate.h"
 #include "app/config/UserSettings.h"
+#include "assets/data/ContentCatalog.h"
 #include "game/entity/EntityView.h"
 
 extern "C" SIZE* __cdecl RenderCenteredText(int x, int y, const char* text);
@@ -87,7 +89,10 @@ namespace {
 struct HealthBarLayout {
     static constexpr int Width = 70, Height = 6, LabelOffset = 8;
     static constexpr float WorldOffset = 100.0f;
-    static constexpr int TargetX = 220, TargetY = 10, TargetWidth = 200, TargetHeight = 12;
+    // Dark-metal target nameplate: 640x480 logical coordinates, top-center.
+    static constexpr int TargetX = 210, TargetY = 4, TargetWidth = 220, TargetHeight = 22;
+    static constexpr int TargetHpX = TargetX + 2, TargetHpY = TargetY + TargetHeight;
+    static constexpr int TargetHpWidth = TargetWidth - 4, TargetHpHeight = 7;
 };
 
 void DrawBar(int x, int y, float width, float height, BYTE percent, bool selected)
@@ -118,6 +123,80 @@ void DrawLabel(const BYTE* entity, BYTE percent, int center, int y, DWORD backgr
     m_dwTextColor = savedText;
     gFont.SelectFont(gFont.GetTextDC(), oldFont);
     GL_ResetState();
+}
+
+void FillRect(float x, float y, float width, float height, float r, float g, float b, float a)
+{
+    if (width <= 0.0f || height <= 0.0f) return;
+    Gfx::Color4f(r, g, b, a);
+    GL_DrawRect(x, y, width, height);
+}
+
+// Dark-metal top-center plate: near-black steel border, beveled bars, side rails
+// and rivets. Drawn with the shared Gfx/BufferedDraw 2D rectangle path only.
+void DrawDarkMetalPlate()
+{
+    constexpr float X = (float)HealthBarLayout::TargetX;
+    constexpr float Y = (float)HealthBarLayout::TargetY;
+    constexpr float W = (float)HealthBarLayout::TargetWidth;
+    constexpr float H = (float)HealthBarLayout::TargetHeight;
+    FillRect(X, Y, W, H, 0.025f, 0.03f, 0.038f, 0.95f);                 // outer steel-black border
+    FillRect(X + 1, Y + 1, W - 2, 1, 0.36f, 0.4f, 0.45f, 0.95f);       // top highlight bevel
+    FillRect(X + 1, Y + 2, W - 2, 6, 0.18f, 0.2f, 0.23f, 0.95f);       // upper brushed band
+    FillRect(X + 1, Y + 8, W - 2, 1, 0.06f, 0.068f, 0.08f, 0.9f);      // dark seam
+    FillRect(X + 1, Y + 9, W - 2, 7, 0.115f, 0.13f, 0.15f, 0.95f);     // center band behind text
+    FillRect(X + 1, Y + 16, W - 2, 4, 0.065f, 0.075f, 0.09f, 0.95f);   // lower shaded band
+    FillRect(X + 1, Y + H - 2, W - 2, 1, 0.02f, 0.022f, 0.028f, 0.95f); // bottom shadow
+    FillRect(X + 2, Y + 2, 2, H - 4, 0.27f, 0.3f, 0.34f, 0.9f);        // left rail
+    FillRect(X + W - 4, Y + 2, 2, H - 4, 0.27f, 0.3f, 0.34f, 0.9f);    // right rail
+    FillRect(X + 5, Y + 4, 2, 2, 0.45f, 0.48f, 0.52f, 0.9f);           // upper rivets
+    FillRect(X + W - 7, Y + 4, 2, 2, 0.45f, 0.48f, 0.52f, 0.9f);
+    FillRect(X + 5, Y + H - 6, 2, 2, 0.18f, 0.2f, 0.23f, 0.9f);        // lower rivets
+    FillRect(X + W - 7, Y + H - 6, 2, 2, 0.18f, 0.2f, 0.23f, 0.9f);
+    FillRect(X + 1, Y + H - 3, W - 2, 1, 0.32f, 0.045f, 0.06f, 0.9f);  // dark crimson keyline
+}
+
+// Dark-red track with a crimson fill; drawn only when HP data is available.
+void DrawTargetHpBar(BYTE percent)
+{
+    constexpr float X = (float)HealthBarLayout::TargetHpX;
+    constexpr float Y = (float)HealthBarLayout::TargetHpY;
+    constexpr float W = (float)HealthBarLayout::TargetHpWidth;
+    constexpr float H = (float)HealthBarLayout::TargetHpHeight;
+    FillRect(X, Y, W, H, 0.02f, 0.022f, 0.028f, 0.96f);                 // frame
+    FillRect(X + 1, Y + 1, W - 2, H - 2, 0.19f, 0.035f, 0.045f, 0.96f); // dark-red track
+    const float fillWidth = (W - 2) * (float)percent / 100.0f;
+    if (fillWidth > 0.0f) {
+        FillRect(X + 1, Y + 1, fillWidth, H - 2, 0.8f, 0.075f, 0.11f, 0.98f);  // crimson fill
+        FillRect(X + 1, Y + 1, fillWidth, 1, 0.96f, 0.27f, 0.3f, 0.9f);        // top highlight
+        FillRect(X + 1, Y + H - 2, fillWidth, 1, 0.55f, 0.035f, 0.06f, 0.9f);  // bottom shade
+    }
+}
+
+void DrawTargetText(const char* text)
+{
+    if (!text || !*text) return;
+    HDC dc = gFont.GetTextDC();
+    if (!dc) return;
+    const HGDIOBJ oldFont = gFont.SelectFont(dc, gFont.GetFont(FONT_BOLD));
+    const float rateY = gWindow.GetScreenRateY() > 0.0f ? gWindow.GetScreenRateY() : 1.0f;
+    const int lineHeight = (int)((float)gFont.GetHeight() / rateY + 0.999f);
+    const int line = lineHeight > 0 ? lineHeight : 1;
+    const int textY = HealthBarLayout::TargetY + (HealthBarLayout::TargetHeight - line) / 2;
+    const int boxWidth = (int)((float)HealthBarLayout::TargetWidth * (float)gWindow.GetWidth() / 640.0f);
+
+    const DWORD savedText = m_dwTextColor;
+    const DWORD savedBack = m_dwBackColor;
+    m_dwBackColor = 0;
+    Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
+    m_dwTextColor = 0xD0000000u;  // shadow (ABGR)
+    RenderText(HealthBarLayout::TargetX + 1, textY + 1, text, boxWidth, 1, nullptr);
+    m_dwTextColor = 0xFFF2EDE8u;  // light silver text (ABGR)
+    RenderText(HealthBarLayout::TargetX, textY, text, boxWidth, 1, nullptr);
+    m_dwTextColor = savedText;
+    m_dwBackColor = savedBack;
+    gFont.SelectFont(dc, oldFont);
+    Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 } // namespace
@@ -155,14 +234,39 @@ void CHealthBar::DrawViewport() const
 }
 
 // IDA: RenderMonsterName (0x004CB6F0); DLL DrawPointingHealthBar (0x004CB7AD).
+// Dark-metal top-center target plate with the monster name/level and an optional
+// dark-red HP bar. The plate stays visible when the HP option is off or the
+// health data is missing; only the HP strip is omitted in those cases.
+bool CHealthBar::DrawTargetPlate(const BYTE* entity) const
+{
+    if (SceneFlag != 5 || !entity) return false;
+    const EntityView view(entity);
+    if (!view.IsActive() || view.Kind() != EntityView::MonsterKind) return false;
+
+    const CatalogMonster* monster = gContentCatalog.GetMonster(view.MonsterClass());
+    const char* name = view.Name();
+    if ((!name || !*name) && monster && monster->Name[0]) name = monster->Name;
+    if (!name || !*name || !gFont.GetTextDC()) return false;
+
+    char text[128];
+    const unsigned level = monster ? (unsigned)monster->Level : 0u;
+    TargetPlate::FormatName(text, sizeof(text), name, level);
+
+    EnableAlphaTest(true);
+    DrawDarkMetalPlate();
+    if (!gUserSettings.GetDeleteHealthBar()) {
+        if (const Proto::PMSG_HEALTH_BAR* bar = FindEntity(entity))
+            DrawTargetHpBar(bar->rateHP);
+    }
+    DrawTargetText(text);
+
+    // Leave neutral Gfx state for the rest of the HUD pass.
+    Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
+    GL_ResetState();
+    return true;
+}
+
 bool CHealthBar::DrawSelected(const BYTE* entity) const
 {
-    if (SceneFlag != 5 || gUserSettings.GetDeleteHealthBar()) return false;
-    const auto* bar = FindEntity(entity);
-    if (!bar) return false;  // Sin extensión, conservar el nombre del binario.
-    DrawBar(HealthBarLayout::TargetX, HealthBarLayout::TargetY,
-        (float)HealthBarLayout::TargetWidth, (float)HealthBarLayout::TargetHeight, bar->rateHP, true);
-    DrawLabel(entity, bar->rateHP, HealthBarLayout::TargetX + HealthBarLayout::TargetWidth / 2,
-        HealthBarLayout::TargetY + 2, 0);
-    return true;
+    return DrawTargetPlate(entity);
 }

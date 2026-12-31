@@ -12,6 +12,8 @@ public:
     void Set(WORD index, BYTE type, BYTE rateHP);
     const Proto::PMSG_HEALTH_BAR* Find(WORD index, BYTE type) const;
     void DrawViewport() const;
+    // Top-center dark-metal target plate (monster name + level, optional HP bar).
+    bool DrawTargetPlate(const BYTE* entity) const;
     bool DrawSelected(const BYTE* entity) const;
 
 private:

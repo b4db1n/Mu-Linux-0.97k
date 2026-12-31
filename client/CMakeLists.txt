@@ -577,6 +577,7 @@ set(MU_HEADERS
     src/game/item/ItemGlow.h
     src/game/item/Skins.h
     src/ui/HealthBar.h
+    src/ui/TargetPlate.h
     src/net/Recv/NetRecv.h
     src/game/event/LabyrinthEvent.h
     src/game/combat/Combat.h

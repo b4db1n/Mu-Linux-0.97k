@@ -116,3 +116,9 @@ void Helper_Tick()
 }
 
 bool Helper_AttackHeld() { return s_attackHeld; }
+
+int Helper_ActiveTarget()
+{
+    if (!s_active || !s_attackHeld) return -1;
+    return PadControls_CurrentTarget();
+}
