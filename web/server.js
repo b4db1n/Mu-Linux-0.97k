@@ -2108,10 +2108,11 @@ app.get('/admin', requireAdmin, requireAdminPasswordChange, (req, res) => {
 app.post('/admin/login', adminLoginLimiter, async (req, res, next) => {
   const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body.password === 'string' ? req.body.password : '';
+  const clientIp = req.ip || '';
   if (!username || !password) {
     return renderAdminLogin(res, 400, 'Completa todos los campos.');
   }
-  const lockedMs = adminLoginGuard.isLocked(username);
+  const lockedMs = adminLoginGuard.isLocked(username, clientIp);
   if (lockedMs > 0) {
     return renderAdminLogin(res, 429, 'Demasiados intentos. Probá de nuevo en unos minutos.', lockedMs);
   }
@@ -2121,18 +2122,18 @@ app.post('/admin/login', adminLoginLimiter, async (req, res, next) => {
 
   const [rows] = await pool.query('SELECT id, username, password_hash, must_change_password FROM web_admin WHERE username = ? LIMIT 1', [username]);
   if (rows.length === 0) {
-    const failure = adminLoginGuard.recordFailure(username);
+    const failure = adminLoginGuard.recordFailure(username, clientIp);
     if (failure.locked) return renderAdminLogin(res, 429, 'Demasiados intentos. Probá de nuevo en unos minutos.', failure.retryAfterMs);
     return renderAdminLogin(res, 401, 'Credenciales invalidas.');
   }
 
   const ok = await bcrypt.compare(password, rows[0].password_hash);
   if (!ok) {
-    const failure = adminLoginGuard.recordFailure(username);
+    const failure = adminLoginGuard.recordFailure(username, clientIp);
     if (failure.locked) return renderAdminLogin(res, 429, 'Demasiados intentos. Probá de nuevo en unos minutos.', failure.retryAfterMs);
     return renderAdminLogin(res, 401, 'Credenciales invalidas.');
   }
-  adminLoginGuard.reset(username);
+  adminLoginGuard.reset(username, clientIp);
 
   const admin = {
     id: rows[0].id,

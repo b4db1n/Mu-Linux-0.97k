@@ -27,6 +27,17 @@ test('las noticias viejas con style se normalizan al mostrarlas sin duplicar cla
   assert.equal(newsBodyForDisplay({ body_is_html: 0, body: 'uno\ndos' }), 'uno\ndos');
 });
 
+test('las noticias HTML conservan anchos porcentuales con clases seguras', () => {
+  const html = sanitizeNewsBody(
+    '<img src="https://example.com/a.png" class="custom" style="width:50%;max-width:75%">'
+    + '<img src="https://example.com/b.png" style="width:250%;max-width:0%">',
+    true
+  );
+  assert.match(html, /<img src="https:\/\/example\.com\/a\.png" class="custom img-w-50 img-max-w-75" \/>/);
+  assert.match(html, /<img src="https:\/\/example\.com\/b\.png" \/>/);
+  assert.doesNotMatch(html, /style=|img-w-250|img-max-w-0/i);
+});
+
 test('las noticias HTML solo permiten iframes de YouTube/Vimeo', () => {
   const html = sanitizeNewsBody(
     '<script>alert(1)</script><iframe src="https://www.youtube.com/embed/x"></iframe><iframe src="https://evil.example/x"></iframe>',

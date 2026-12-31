@@ -13,8 +13,13 @@ function createAdminLoginGuard(options = {}) {
   const now = typeof options.now === 'function' ? options.now : Date.now;
   const entries = new Map();
 
-  function key(username) {
-    return String(username ?? '').trim().toLowerCase().slice(0, 128);
+  // Incluye la IP para que un cliente no pueda bloquear el acceso de todas las
+  // IPs probando contraseñas contra un usuario conocido.
+  function key(username, ip) {
+    const user = String(username ?? '').trim().toLowerCase().slice(0, 128);
+    if (!user) return '';
+    const client = String(ip ?? '').trim().replace(/^::ffff:/i, '').toLowerCase().slice(0, 64);
+    return client ? `${user}\u0000${client}` : user;
   }
 
   function prune(nowMs) {
@@ -23,8 +28,8 @@ function createAdminLoginGuard(options = {}) {
     }
   }
 
-  function isLocked(username) {
-    const entryKey = key(username);
+  function isLocked(username, ip) {
+    const entryKey = key(username, ip);
     if (!entryKey) return 0;
     const entry = entries.get(entryKey);
     if (!entry) return 0;
@@ -34,8 +39,8 @@ function createAdminLoginGuard(options = {}) {
     return 0;
   }
 
-  function recordFailure(username) {
-    const entryKey = key(username);
+  function recordFailure(username, ip) {
+    const entryKey = key(username, ip);
     if (!entryKey) return { locked: false, retryAfterMs: 0 };
     const nowMs = now();
     let entry = entries.get(entryKey);
@@ -54,8 +59,8 @@ function createAdminLoginGuard(options = {}) {
     return { locked: retryAfterMs > 0, retryAfterMs };
   }
 
-  function reset(username) {
-    const entryKey = key(username);
+  function reset(username, ip) {
+    const entryKey = key(username, ip);
     if (entryKey) entries.delete(entryKey);
   }
 

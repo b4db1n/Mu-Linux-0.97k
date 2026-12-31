@@ -24,12 +24,24 @@ function transformParagraph(tagName, attribs) {
   return { tagName, attribs: mergeClasses(rest, [value === 'center' ? 'center' : `align-${value}`]) };
 }
 
+function percentageClass(css, property, prefix) {
+  const match = css.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*(\\d{1,3}(?:\\.\\d+)?)%(?=\\s*(?:!important\\s*)?(?:;|$))`, 'i'));
+  if (!match) return '';
+  const value = Math.round(Number(match[1]));
+  if (!Number.isFinite(value) || value < 1 || value > 100) return '';
+  return `${prefix}-${value}`;
+}
+
 function transformImage(tagName, attribs) {
   const { style, ...rest } = attribs;
   const css = String(style || '');
   const classes = [];
   if (/(?:^|;)\s*margin\s*:\s*[^;]*\bauto\b/i.test(css)) classes.push('img-center');
   if (/(?:^|;)\s*display\s*:\s*inline-block\b/i.test(css)) classes.push('img-inline');
+  const widthPercent = percentageClass(css, 'width', 'img-w');
+  const maxWidthPercent = percentageClass(css, 'max-width', 'img-max-w');
+  if (widthPercent) classes.push(widthPercent);
+  if (maxWidthPercent && maxWidthPercent !== 'img-max-w-100') classes.push(maxWidthPercent);
   const width = css.match(/(?:^|;)\s*width\s*:\s*(\d+)px\b/i);
   const height = css.match(/(?:^|;)\s*height\s*:\s*(\d+)px\b/i);
   if (width && !rest.width) rest.width = width[1];
