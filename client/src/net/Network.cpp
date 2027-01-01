@@ -34,6 +34,7 @@
 #include "ui/DuelWindow.h"
 
 extern "C" void DbgLogPublic(const char* msg);
+extern "C" void GuildMark_ResetRequests(); // net/Recv/Recv_Guild.cpp
 
 CNetwork gNetwork;
 
@@ -54,6 +55,7 @@ void CNetwork::ResetCharacterData()
     // DSProtocol::DGCharacterInfoRecv reenvía M y las tablas para el personaje.
     gMoveList.ResetCharacter();
     gEventTimer.Close(); // El calendario pertenece a la misma conexión.
+    GuildMark_ResetRequests(); // Los pedidos de marca (C1:66) también.
     gBuffBar.Clear();
 }
 

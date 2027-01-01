@@ -1177,5 +1177,8 @@
   "Mostrar contraseña": "Показати пароль",
   "Ocultar contraseña": "Приховати пароль",
   "Minimo 10 caracteres y deben coincidir.": "Мінімум 10 символів; паролі повинні збігатися.",
-  "CSRF token inválido. Recargá la página e intentá de nuevo.": "Недійсний CSRF-токен. Перезавантажте сторінку та спробуйте ще раз."
+  "CSRF token inválido. Recargá la página e intentá de nuevo.": "Недійсний CSRF-токен. Перезавантажте сторінку та спробуйте ще раз.",
+  "Ultimo ingreso": "Останній вхід",
+  "Ingresos": "Входи",
+  "Debajo de la IP va cada equipo (HWID) desde el que entro la cuenta; +N son las otras cuentas que entraron desde ese equipo. Al tocarlo se listan todas.": "Під IP показано кожен пристрій (HWID), з якого входив обліковий запис; +N — скільки інших облікових записів входило з цього пристрою. Натисніть, щоб побачити всі."
 }
