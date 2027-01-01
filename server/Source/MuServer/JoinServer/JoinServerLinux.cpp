@@ -85,8 +85,6 @@ int main()
 				{
 					PasswordHashSetup("./JoinServer.ini");
 					AccountSecuritySetup("./JoinServer.ini");
-
-					AccountMachineSetup();
 				}
 			}
 		}

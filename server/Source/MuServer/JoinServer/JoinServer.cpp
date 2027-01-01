@@ -122,8 +122,6 @@ int main()
 					PasswordHashSetup(".\\JoinServer.ini");
 					AccountSecuritySetup(".\\JoinServer.ini");
 
-					AccountMachineSetup();
-
 					SetTimer(hWnd, TIMER_1000, 1000, 0);
 				}
 			}
