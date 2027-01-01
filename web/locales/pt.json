@@ -1171,5 +1171,8 @@
   "Mostrar contraseña": "Mostrar senha",
   "Ocultar contraseña": "Ocultar senha",
   "Minimo 10 caracteres y deben coincidir.": "Mínimo 10 caracteres; as senhas devem coincidir.",
-  "CSRF token inválido. Recargá la página e intentá de nuevo.": "Token CSRF inválido. Recarregue a página e tente de novo."
+  "CSRF token inválido. Recargá la página e intentá de nuevo.": "Token CSRF inválido. Recarregue a página e tente de novo.",
+  "Ultimo ingreso": "Último acesso",
+  "Ingresos": "Acessos",
+  "Debajo de la IP va cada equipo (HWID) desde el que entro la cuenta; +N son las otras cuentas que entraron desde ese equipo. Al tocarlo se listan todas.": "Abaixo do IP fica cada máquina (HWID) de onde a conta entrou; +N são as outras contas que entraram dessa máquina. Clique para listar todas."
 }

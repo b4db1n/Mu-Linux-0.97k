@@ -1,6 +1,6 @@
-# MU Linux 0.97k — MySQL
+# MU Linux {{NAME}} — MySQL
 
-MySQL 8.4 LTS with the MU Linux 0.97k schema and its initialization scripts
+MySQL 8.4 LTS with the MU Linux {{NAME}} schema and its initialization scripts
 (`CreateDatabase.sql`, `Procedures.sql` and, optionally, test data).
 `amd64` and `arm64`.
 
@@ -12,7 +12,10 @@ Part of [Mu-Linux](https://github.com/EmanuelCatania/Mu-Linux). Documentation at
 | Tag | What it is |
 |---|---|
 | `{{VERSION}}` | Schema of the {{VERSION}} release |
-| `latest` | The latest release (currently `{{VERSION}}`) |
+| `latest` | The latest {{LINE}} release |
+
+Each game version has its own images (`mu-linux-97k` for 0.97, `mu-linux-98`
+for 0.98 and so on), so `latest` never moves you to another game version.
 
 ## Use
 

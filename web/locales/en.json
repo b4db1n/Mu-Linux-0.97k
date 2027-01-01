@@ -1171,5 +1171,8 @@
   "Mostrar contraseña": "Show password",
   "Ocultar contraseña": "Hide password",
   "Minimo 10 caracteres y deben coincidir.": "At least 10 characters; passwords must match.",
-  "CSRF token inválido. Recargá la página e intentá de nuevo.": "Invalid CSRF token. Reload the page and try again."
+  "CSRF token inválido. Recargá la página e intentá de nuevo.": "Invalid CSRF token. Reload the page and try again.",
+  "Ultimo ingreso": "Last login",
+  "Ingresos": "Logins",
+  "Debajo de la IP va cada equipo (HWID) desde el que entro la cuenta; +N son las otras cuentas que entraron desde ese equipo. Al tocarlo se listan todas.": "Below the IP is each machine (HWID) the account has logged in from; +N is how many other accounts logged in from that machine. Click it to list them all."
 }

@@ -1,6 +1,6 @@
-# MU Linux 0.97k — server
+# MU Linux {{NAME}} — server
 
-MU Online 0.97k server for Linux: ConnectServer, JoinServer, DataServer and
+MU Online {{NAME}} server for Linux: ConnectServer, JoinServer, DataServer and
 GameServer in one image, with MySQL through the C API. `amd64` and `arm64`.
 
 Part of [Mu-Linux](https://github.com/EmanuelCatania/Mu-Linux), the open
@@ -12,10 +12,13 @@ and Portuguese at [mu-linux.com](https://mu-linux.com).
 | Tag | What it is |
 |---|---|
 | `{{VERSION}}` | This release |
-| `latest` | The latest release (currently `{{VERSION}}`) |
+| `latest` | The latest {{LINE}} release |
 
 Pin the version tag in production so a `pull` does not move you to a new
 protocol by surprise.
+
+Each game version has its own images (`mu-linux-97k` for 0.97, `mu-linux-98`
+for 0.98 and so on), so `latest` never moves you to another game version.
 
 ## Compatibility
 
