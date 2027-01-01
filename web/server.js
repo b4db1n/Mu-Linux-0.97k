@@ -2864,7 +2864,7 @@ app.get('/admin/server-editor/api/version-patches/releases', requireAdmin, requi
     return res.json({ source, releases: cached.releases });
   }
   try {
-    const response = await fetch(`https://api.github.com/repos/${source}/releases?per_page=100`, {
+    const response = await fetch(`https://api.github.com/repos/${source}/releases?per_page=30`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'mu-linux-panel' },
       signal: AbortSignal.timeout(8000)
     });
