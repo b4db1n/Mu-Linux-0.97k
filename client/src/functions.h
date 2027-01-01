@@ -442,6 +442,7 @@ void  __cdecl Player_ProcessInput(void); // IDA: Player_InputTick
 // Mando / joystick táctil (Player_InputTick.cpp).  Objetivo elegido solo
 // mientras se sostiene atacar o skill (-1 = ninguno), y si alguno está sostenido.
 int   PadControls_Target(void);
+int   PadControls_CurrentTarget(void);
 bool  PadControls_ActionHeld(void);
 // Hotbar Q/W/E compartido con el Helper (0 = vida, 1 = maná, 2 = auxiliar).
 bool  __cdecl HUD_UseQuickItem(int category);

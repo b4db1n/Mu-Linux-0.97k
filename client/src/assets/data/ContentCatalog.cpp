@@ -1238,6 +1238,7 @@ void CContentCatalog::Publish()
         monster.Present = true;
         monster.Kind = row.Kind;
         monster.Golden = row.Golden != 0;
+        monster.Level = row.Level;
         monster.Scale = row.Scale;
         monster.Model = -1;
         NetText::FromServer(monster.Name, sizeof(monster.Name), row.Name, sizeof(row.Name));

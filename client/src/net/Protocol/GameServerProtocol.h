@@ -864,6 +864,7 @@ struct CATALOG_MONSTER
 };
 static_assert(sizeof(CATALOG_MONSTER) == 96, "F3:E8 entrada");
 static_assert(offsetof(CATALOG_MONSTER, Scale) == 4, "F3:E8 Scale");
+static_assert(offsetof(CATALOG_MONSTER, Level) == 8, "F3:E8 Level");
 static_assert(offsetof(CATALOG_MONSTER, Name) == 12, "F3:E8 Name");
 static_assert(offsetof(CATALOG_MONSTER, ModelFolder) == 44, "F3:E8 ModelFolder");
 static_assert(offsetof(CATALOG_MONSTER, ModelName) == 76, "F3:E8 ModelName");

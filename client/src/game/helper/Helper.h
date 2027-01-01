@@ -10,3 +10,7 @@ void Helper_Tick();
 // Player_InputTick / Pad_Apply lo consulta para forzar el botón de ataque del
 // mando (PadControls_Target: solo monstruos Kind==2, con línea de tiro).
 bool Helper_AttackHeld();
+
+// Read-only HUD query: valid active monster target slot for the helper's
+// auto-attack, or -1 when the helper is off/blocked or has no valid target.
+int Helper_ActiveTarget();

@@ -15,6 +15,8 @@
 #include "assets/model/ModelTypes.h"
 #include "assets/data/ContentCatalog.h"
 #include "game/entity/EntityName.h"
+#include "game/entity/EntityView.h"
+#include "game/helper/Helper.h"
 #include "render/Gfx.h"
 #include "render/BufferedDraw.h"
 #include "render/Materials.h"
@@ -26,6 +28,7 @@
 #include "app/config/UserSettings.h"
 #include "render/DrawDistance.h"
 #include "ui/HealthBar.h"
+#include "ui/TargetPlate.h"
 #include "globals.h"
 #include "functions.h"
 
@@ -637,21 +640,21 @@ extern "C" void ChaosBoxCloseAck(void) {
 }
 
 // RenderMonsterName @ 0x004CB6F0 — Target_Render (sub_4CB6F0)
-// Renderiza el nombre del target hovered (NPC/mob/item) sobre la HUD 2D.
+// Draws the hovered/selected target label over the 2D HUD.
 //
 // IDA flow:
-//   - Si SelectedItem != -1: RenderItemName del item
-//   - Si SelectedNpc != -1: CreateChat con nombre del NPC (chat log)
-//   - Si SelectedCharacter != -1 y not Attacking:
-//     - Si target Kind == 2 (monster): RenderCenteredText centrado arriba con
-//       el nombre del mob (color cyan). Posicion X depende de UI panels abiertos
-//       (260/450/640).
-//     - Else (player): CreateChat con nombre del player.
-//   - Si Alt held: render nombre de TODOS los items dropeados visibles.
+//   - SelectedItem != -1: RenderItemName for the hovered item
+//   - SelectedNpc != -1: CreateChat with the NPC name
+//   - SelectedCharacter != -1:
+//     - Kind == 2 (monster): top-center target plate (name + level, optional HP)
+//     - Else (player/NPC): CreateChat with the entity name
+//   - Alt held: render the names of all visible dropped items.
+//
+// PR 1 adaptation: a valid monster target shows the dark-metal target plate when
+// hovered/selected or while the MU Helper owns a valid active target, even while
+// Attacking != -1.  Item labels and non-monster chat keep the original paths.
 //
 // Anti-tamper hash table noise (PACKET_ENCRYPT etc) skipped per project policy.
-extern "C" SIZE* __cdecl RenderCenteredText(int iPos_x, int iPos_y, const char* pszText);
-extern "C" int __cdecl GetScreenWidth(void);
 static int s_altNameToggle = 0;
 void ItemNames_TickInput() {
     if (SceneFlag == 5 && EnableMainRender && LoadingWorld <= 30 && PressKey(VK_MENU))
@@ -694,50 +697,42 @@ void __cdecl RenderMonsterName(int /*unused*/, int /*unused*/, int /*unused*/, i
     char* base = (char*)(uintptr_t)CharactersClient;
     const int npc = (int)SelectedNpc;
     const int chr = (int)SelectedCharacter;
+    const int helperTarget = Helper_ActiveTarget();
+    const int target = helperTarget >= 0 ? helperTarget : chr;
+    const bool helperActiveTarget = helperTarget >= 0;
 
     if (npc != -1) {
-        // IDA LABEL_6: charla del NPC (gana aunque haya un item debajo).
+        // IDA LABEL_6: NPC chat wins even with an item underneath.
         char* ent = base + npc * CHARACTER_STRIDE;
         if (ent[0] != 0) {
             const char* name = EntityName::Get(ent);
             if (name[0]) CreateChat((char*)name, (char*)"", AsCharacter(ent), 0, -1);
         }
-    } else if (chr == -1) {
+    } else if (target == -1) {
         if (hovered != -1) drawHoveredItem();          // IDA LABEL_37
-    } else if (Attacking != -1) {                  // IDA LABEL_8: Attacking != -1
-        drawHoveredItem();                             //   -> LABEL_37
     } else {
-        char* ent = base + chr * CHARACTER_STRIDE;
-        const char* name = EntityName::Get(ent);
-        if (ent[0] != 0 && name[0]) {
-            const BYTE kind = *(BYTE*)(ent + 0x84);   // 1=jugador, 2=monstruo, 4=npc
-            if (kind == 2 && !gHealthBar.DrawSelected((const BYTE*)ent)) {
-                // Monstruo: el nombre va arriba del todo, centrado.
-                //
-                // Fix del DLL: IDA pone el fondo en rojo oscuro (0xFF000064; el formato es
-                // ABGR) y el texto en celeste, y NO los restaura, así que los nombres de
-                // items del bucle de Alt (LABEL_39, justo después) saldrían rojos mientras se
-                // apunta a un monstruo.  El DLL lo tapa en su hook de esta rama (HealthBar.cpp,
-                // DrawPointingHealthBar en 0x004CB7AD): después del nombre hace
-                // `SetBackgroundTextColor = Color4b(0,0,0,0)`.  Acá se restaura el valor
-                // ANTERIOR en vez de forzar 0, para que los items queden igual que cuando no
-                // se apunta a nada.
-                const DWORD savedBack = SetBackgroundTextColor;
-                const DWORD savedText = m_dwTextColor;
-                SetBackgroundTextColor = 0xFF000064;  // m_dwBackColor (rojo oscuro, ABGR)
-                m_dwTextColor = 0xFFC8E6FF;  // m_dwTextColor (celeste)
-                // IDA LABEL_35: `RenderCenteredText(v13 / 2, 10, v3)`, con v13
-                // del MISMO arbol que GetScreenWidth (0x4CB520): 260 con
-                // inventario + panel lateral, 450 con cualquier panel, 640 sin
-                // ninguno.
-                RenderCenteredText(GetScreenWidth() / 2, 10, name);
-                SetBackgroundTextColor = savedBack;
-                m_dwTextColor = savedText;
-            } else if (kind != 2) {
-                // IDA: TODO lo que no es monstruo va a CreateChat (el port lo
-                // limitaba a kind == 1).
-                CreateChat((char*)name, (char*)"", AsCharacter(ent), 0, -1);
+        char* ent = base + target * CHARACTER_STRIDE;
+        const EntityView view(ent);
+        const bool active = view.IsActive();
+        const BYTE kind = active ? view.Kind() : 0;
+        const char* name = active ? view.Name() : "";
+
+        if (TargetPlate::ShouldShow(active, kind, Attacking != -1, helperActiveTarget)) {
+            // One combined top-center plate replaces both the old selected
+            // health-bar label and the floating monster name, so no duplicate
+            // monster label is drawn. DrawTargetPlate resolves the F3:E8
+            // catalog name fallback itself, so do not skip on an empty entity
+            // name here.
+            if (gHealthBar.DrawTargetPlate((const BYTE*)ent)) {
+                if (Attacking != -1 && hovered != -1) drawHoveredItem();
+            } else if (Attacking != -1) {
+                drawHoveredItem();
             }
+        } else if (Attacking != -1) {                  // IDA LABEL_8
+            drawHoveredItem();
+        } else if (active && name[0] && kind != EntityView::MonsterKind) {
+            // Non-monster selected entities keep the original chat behavior.
+            CreateChat((char*)name, (char*)"", AsCharacter(ent), 0, -1);
         }
     }
 

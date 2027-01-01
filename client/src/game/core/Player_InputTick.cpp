@@ -808,6 +808,11 @@ int PadControls_Target(void) {
     return s_padTarget = bestClear >= 0 ? bestClear : best;
 }
 
+// Read-only view of the target selected by the pad/helper attack path.
+int PadControls_CurrentTarget(void) {
+    return Pad_TargetValid(s_padTarget) ? s_padTarget : -1;
+}
+
 // IDA: Player_InputTick
 void __cdecl Player_ProcessInput(void)
 {
